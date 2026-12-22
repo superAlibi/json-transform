@@ -119,6 +119,7 @@ function onPickChange(value: string) {
       <JstBadge v-if="mapping" class="jst-mapped-from">← {{ formatPath(mapping.source) }}</JstBadge>
       <JstSelect
         v-if="side === 'target' && node.mappable"
+        :key="`${pathKey(node.path)}-${interaction.state.rejectionCount}`"
         :data-jst-pick="formatPath(node.path)"
         :model-value="mapping ? pathKey(mapping.source) : ''"
         @change="onPickChange"

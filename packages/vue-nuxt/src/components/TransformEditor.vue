@@ -43,7 +43,14 @@ const emit = defineEmits<{
 
 const store = createVueTransformStore(props.transform ?? createEmptyTransformDocument());
 provideTransformStore(store);
-provideMappingInteraction(createMappingInteraction(store));
+const interaction = provideMappingInteraction(
+  createMappingInteraction(store, {
+    getSchemas: () => ({
+      sourceSchema: props.sourceSchema,
+      targetSchema: props.targetSchema,
+    }),
+  }),
+);
 
 watch(
   () => props.transform,
@@ -63,7 +70,10 @@ const editing = ref<"source" | "target" | null>(null);
 
 const preview = computed(() => {
   if (props.sampleSource === undefined) return null;
-  return applyTransform(props.sampleSource, store.document.value);
+  return applyTransform(props.sampleSource, store.document.value, {
+    sourceSchema: props.sourceSchema,
+    targetSchema: props.targetSchema,
+  });
 });
 
 function onSourceSchema(schema: EditorJSONSchema) {
@@ -87,6 +97,15 @@ function onTargetSchema(schema: EditorJSONSchema) {
         </p>
       </div>
     </header>
+
+    <p
+      v-if="interaction.state.lastRejection"
+      class="jst-mapping-error"
+      data-jst-mapping-error
+      role="alert"
+    >
+      {{ interaction.state.lastRejection }}
+    </p>
 
     <div class="jst-boards">
       <JstCard class="jst-panel" data-jst-panel="source">

@@ -23,6 +23,7 @@ Create a mapping by dragging a source field onto a target field, or by picking a
 - One inbound mapping per target field
 - Fan-out from one source to many targets
 - Both schema trees and the mapping list on screen
+- Source and target field types must be compatible; mismatches are rejected
 
 ## Run the editor
 

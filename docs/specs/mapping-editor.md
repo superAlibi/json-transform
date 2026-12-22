@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md) and [ADR-0004](../adr/0004-vue-only-first-stage.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), and [ADR-0008](../adr/0008-mapping-requires-compatible-types.md).
 
 ## Packages
 
@@ -15,15 +15,17 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 4. The editor MUST show the mapping list.
 5. The user MUST be able to create a mapping by dragging a source field onto a target field.
 6. The user MUST be able to create a mapping by picking a source field on the target field.
-7. After a mapping exists, the target field MUST show the mapped source path.
-8. Mapping trees MUST NOT use `@jse-editor` property rows as drag-and-drop targets.
+7. When the user drops a source field onto a target field, or picks a source field on a target field, the editor MUST check that the source field type matches the target field type under the transform-document compatibility rule.
+8. If those types do not match, the editor MUST refuse the drop or pick, MUST NOT write the mapping, and MUST show that the types do not match.
+9. After a mapping exists, the target field MUST show the mapped source path.
+10. Mapping trees MUST NOT use `@jse-editor` property rows as drag-and-drop targets.
 
 ## Schema structure editing
 
-9. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
-10. Closing the structure editor MUST return to the mapping trees.
+11. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
+12. Closing the structure editor MUST return to the mapping trees.
 
 ## Reserved
 
-11. React and Solid packages MUST remain unimplemented placeholders in this stage.
-12. `apps/docs` MUST stay private and MUST NOT be published.
+13. React and Solid packages MUST remain unimplemented placeholders in this stage.
+14. `apps/docs` MUST stay private and MUST NOT be published.
