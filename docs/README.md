@@ -12,7 +12,7 @@
 | --- | --- |
 | [`usage.md`](./usage.md) | Vue 安装与接入 |
 | [`architecture.md`](./architecture.md) | 包拓扑 |
-| [`adr/`](./adr/) | 架构决策（含 [0006 Nuxt UI 默认主题](./adr/0006-nuxt-ui-default-theme.md)、[0007 源数组字段需要目标 array 祖先](./adr/0007-source-array-field-needs-target-array.md)） |
+| [`adr/`](./adr/) | 架构决策（含 [0006 Nuxt UI 默认主题](./adr/0006-nuxt-ui-default-theme.md)、[0007 源数组字段需要目标 array 祖先](./adr/0007-source-array-field-needs-target-array.md)、[0008 映射要求类型兼容](./adr/0008-mapping-requires-compatible-types.md)） |
 | [`specs/`](./specs/) | 能力规格 |
 | [`publishing.md`](./publishing.md) | npm / Changesets |
 

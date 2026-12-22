@@ -21,6 +21,8 @@ export {
   createMappingInteraction,
   type MappingInteraction,
   MappingInteractionKey,
+  type MappingInteractionOptions,
+  type MappingInteractionSchemas,
   type MappingInteractionState,
   provideMappingInteraction,
   useMappingInteraction,

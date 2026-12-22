@@ -136,6 +136,15 @@
   color: #b91c1c;
 }
 
+.jst-mapping-error {
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--jst-radius);
+  background: var(--jst-danger-soft);
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
 .jst-mappings,
 .jst-preview {
   margin-top: 1rem;

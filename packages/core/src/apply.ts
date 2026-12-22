@@ -1,6 +1,6 @@
 import { countItemsSegments } from "./path.ts";
-import type { Mapping, SchemaPath, TransformDocument } from "./types.ts";
-import { mappingNeedsTargetArrayAncestor } from "./validate.ts";
+import type { JSONSchema, Mapping, SchemaPath, TransformDocument } from "./types.ts";
+import { mappingHasIncompatibleTypes, mappingNeedsTargetArrayAncestor } from "./validate.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -90,15 +90,32 @@ function applyCopy(source: unknown, target: JsonObject, mapping: Mapping): void 
   }
 }
 
+export interface ApplyTransformSchemas {
+  sourceSchema: JSONSchema;
+  targetSchema: JSONSchema;
+}
+
 /**
  * Apply copy mappings as a pure function. Unmapped target fields are omitted.
  * Nested arrays beyond one `items` segment are left unchanged in this version.
+ * When schemas are provided, mappings whose source and target types do not
+ * match are skipped. There is no type coercion.
  */
-export function applyTransform(source: unknown, document: TransformDocument): JsonObject {
+export function applyTransform(
+  source: unknown,
+  document: TransformDocument,
+  schemas?: ApplyTransformSchemas,
+): JsonObject {
   const target: JsonObject = {};
   for (const mapping of document.mappings) {
     if (mapping.kind !== "copy") continue;
     if (mappingNeedsTargetArrayAncestor(mapping)) continue;
+    if (
+      schemas &&
+      mappingHasIncompatibleTypes(schemas.sourceSchema, schemas.targetSchema, mapping)
+    ) {
+      continue;
+    }
     applyCopy(source, target, mapping);
   }
   return target;

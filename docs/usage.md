@@ -48,6 +48,7 @@ const transform = ref<TransformDocument | undefined>(undefined);
 
 - 拖：把源字段拖到目标字段。
 - 挑：在目标字段的选择器里选源字段。
+- 源字段类型必须与目标字段类型兼容；不匹配时编辑器拒绝这次拖放或挑选，并提示类型不匹配。
 - **Edit source schema** / **Edit target schema** 才打开 `@jse-editor/vue-nuxt`。映射主视图不使用 schema 编辑器属性行做拖放。
 
 自组 UI 时只装 `@jse-transform/vue`，使用 `createVueTransformStore` 与 `createMappingInteraction`。

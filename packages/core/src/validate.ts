@@ -1,6 +1,7 @@
 import type { JSONSchema } from "@jse-editor/core";
 import { countItemsSegments } from "./path.ts";
 import { validatePath } from "./schemaWalk.ts";
+import { mappingTypesCompatible, schemaNodeType } from "./typeCompat.ts";
 import type { DocumentValidation, Mapping, MappingValidation, TransformDocument } from "./types.ts";
 
 /** True when the path reads through an array `items` node. */
@@ -19,8 +20,22 @@ function pathHasArrayAncestor(path: Mapping["target"]): boolean {
 export const SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY =
   "source array item field requires a target array ancestor";
 
+export const SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH = "source and target types do not match";
+
 export function mappingNeedsTargetArrayAncestor(mapping: Mapping): boolean {
   return pathReadsInsideArray(mapping.source) && !pathHasArrayAncestor(mapping.target);
+}
+
+/** True when both paths resolve and the endpoint types are incompatible. */
+export function mappingHasIncompatibleTypes(
+  sourceSchema: JSONSchema,
+  targetSchema: JSONSchema,
+  mapping: Mapping,
+): boolean {
+  const source = validatePath(sourceSchema, mapping.source);
+  const target = validatePath(targetSchema, mapping.target);
+  if (!source.ok || !target.ok || !source.schema || !target.schema) return false;
+  return !mappingTypesCompatible(schemaNodeType(source.schema), schemaNodeType(target.schema));
 }
 
 export function validateMapping(
@@ -36,6 +51,9 @@ export function validateMapping(
   if (mapping.kind !== "copy") issues.push(`unsupported mapping kind: ${mapping.kind}`);
   if (mappingNeedsTargetArrayAncestor(mapping)) {
     issues.push(SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY);
+  }
+  if (source.ok && target.ok && mappingHasIncompatibleTypes(sourceSchema, targetSchema, mapping)) {
+    issues.push(SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH);
   }
   return {
     ok: issues.length === 0,
