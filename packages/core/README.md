@@ -31,3 +31,5 @@ const output = applyTransform({ username: "Ada" }, store.getSnapshot());
 ```
 
 路径使用结构化段：`{ kind: "property", name }` 与 `{ kind: "items" }`。数组元素字段必须带 `items` 段，不能沿用 schema 编辑器 UI 省略 `items` 的 `string[]` 路径。
+
+若 mapping 的源路径穿过数组 `items`，目标路径必须至少有一个 array 祖先，否则 `validateMapping` 判定无效，`applyTransform` 不执行该 mapping。整段源数组映射到整段目标数组仍然有效。数组汇总不在本包当前范围内。

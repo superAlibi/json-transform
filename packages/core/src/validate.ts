@@ -1,6 +1,27 @@
 import type { JSONSchema } from "@jse-editor/core";
+import { countItemsSegments } from "./path.ts";
 import { validatePath } from "./schemaWalk.ts";
 import type { DocumentValidation, Mapping, MappingValidation, TransformDocument } from "./types.ts";
+
+/** True when the path reads through an array `items` node. */
+function pathReadsInsideArray(path: Mapping["source"]): boolean {
+  return countItemsSegments(path) > 0;
+}
+
+/**
+ * True when the path sits under an array. The array node itself is not an
+ * ancestor of that array; its item fields are.
+ */
+function pathHasArrayAncestor(path: Mapping["target"]): boolean {
+  return countItemsSegments(path) > 0;
+}
+
+export const SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY =
+  "source array item field requires a target array ancestor";
+
+export function mappingNeedsTargetArrayAncestor(mapping: Mapping): boolean {
+  return pathReadsInsideArray(mapping.source) && !pathHasArrayAncestor(mapping.target);
+}
 
 export function validateMapping(
   sourceSchema: JSONSchema,
@@ -13,6 +34,9 @@ export function validateMapping(
   if (!source.ok) issues.push(`source: ${source.message ?? source.code ?? "invalid"}`);
   if (!target.ok) issues.push(`target: ${target.message ?? target.code ?? "invalid"}`);
   if (mapping.kind !== "copy") issues.push(`unsupported mapping kind: ${mapping.kind}`);
+  if (mappingNeedsTargetArrayAncestor(mapping)) {
+    issues.push(SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY);
+  }
   return {
     ok: issues.length === 0,
     mapping,

@@ -34,6 +34,7 @@ jse-transform-monorepo/
 
 - 源 schema、目标 schema：标准 JSON Schema，由宿主或编辑器持有。
 - 变换文档：`@jse-transform/core` 自己的 store。Mappings 不进入 schema store，也不写入 `ui:*`。
+- 读取源数组内部字段的 mapping，目标路径必须有 array 祖先；否则 core 判定无效且不执行。整段数组对整段数组仍然有效。见 [ADR-0007](./adr/0007-source-array-field-needs-target-array.md)。
 
 ## 3. 界面
 
