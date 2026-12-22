@@ -1,0 +1,32 @@
+{
+  "name": "jse-transform-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.4",
+  "scripts": {
+    "dev": "pnpm --filter @jse-transform/docs dev",
+    "docs": "pnpm --filter @jse-transform/docs dev",
+    "build": "pnpm --filter @jse-transform/core build && pnpm --filter @jse-transform/vue build && pnpm --filter @jse-transform/vue-nuxt build && pnpm --filter @jse-transform/docs build",
+    "test": "pnpm --filter @jse-transform/core build && pnpm --filter @jse-transform/vue build && pnpm -r --if-present test",
+    "typecheck": "pnpm --filter @jse-transform/core build && pnpm --filter @jse-transform/vue build && pnpm --filter @jse-transform/vue-nuxt build && pnpm -r --if-present typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm --filter \"./packages/**\" build && changeset publish"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.3.10",
+    "@changesets/cli": "^3.2.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.2",
+    "vitest": "^4.0.18"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

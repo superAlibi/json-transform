@@ -1,0 +1,53 @@
+/* Nuxt UI–aligned semantic tokens for @jse-transform/vue-nuxt */
+
+:root,
+.jst-root {
+  --jst-bg: #ffffff;
+  --jst-surface: #ffffff;
+  --jst-surface-muted: #f8fafc;
+  --jst-surface-hover: #f1f5f9;
+  --jst-border: #e2e8f0;
+  --jst-border-strong: #cbd5e1;
+  --jst-text: #0f172a;
+  --jst-text-muted: #64748b;
+  --jst-primary: #00dc82;
+  --jst-primary-hover: #00c472;
+  --jst-primary-fg: #042f2e;
+  --jst-primary-soft: rgba(0, 220, 130, 0.16);
+  --jst-danger: #f87171;
+  --jst-danger-soft: rgba(248, 113, 113, 0.16);
+  --jst-ring: rgba(0, 220, 130, 0.35);
+  --jst-radius: 0.375rem;
+  --jst-font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --jst-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --jst-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+  --jst-nuxtui-bg: #ffffff;
+  --jst-nuxtui-elevated: #f8fafc;
+  --jst-nuxtui-fg: #0f172a;
+  --jst-nuxtui-muted: #64748b;
+  --jst-nuxtui-ring: #cbd5e1;
+  --jst-nuxtui-primary: #00dc82;
+  --jst-nuxtui-primary-fg: #042f2e;
+  --jst-nuxtui-radius: 0.375rem;
+}
+
+.jst-root[data-theme="dark"],
+.jst-root.dark,
+.dark .jst-root,
+[data-theme="dark"] .jst-root {
+  --jst-bg: #0f172a;
+  --jst-surface: #0f172a;
+  --jst-surface-muted: #1e293b;
+  --jst-surface-hover: #334155;
+  --jst-border: #334155;
+  --jst-border-strong: #475569;
+  --jst-text: #f8fafc;
+  --jst-text-muted: #94a3b8;
+  --jst-primary-soft: rgba(0, 220, 130, 0.2);
+  --jst-nuxtui-bg: #0f172a;
+  --jst-nuxtui-elevated: #1e293b;
+  --jst-nuxtui-fg: #f8fafc;
+  --jst-nuxtui-muted: #94a3b8;
+  --jst-nuxtui-ring: #334155;
+}

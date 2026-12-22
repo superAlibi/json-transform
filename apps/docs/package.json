@@ -1,0 +1,26 @@
+{
+  "name": "@jse-transform/docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private Vue playground for TransformEditor — not published to npm",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 4330",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4330",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@jse-editor/vue-nuxt": "0.3.0",
+    "@jse-transform/core": "workspace:*",
+    "@jse-transform/vue": "workspace:*",
+    "@jse-transform/vue-nuxt": "workspace:*",
+    "vue": "^3.5.24"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.4",
+    "typescript": "^5.9.2",
+    "vite": "^6.4.1",
+    "vue-tsc": "^2.2.8"
+  }
+}

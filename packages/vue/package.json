@@ -1,0 +1,35 @@
+{
+  "name": "@jse-transform/vue",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Vue 3 bindings for the transform store and drag/pick mapping state. No UI kit.",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@jse-transform/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": ">=3.4.0"
+  },
+  "devDependencies": {
+    "vue": "^3.5.13"
+  }
+}
