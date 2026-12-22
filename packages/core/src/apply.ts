@@ -1,5 +1,6 @@
 import { countItemsSegments } from "./path.ts";
 import type { Mapping, SchemaPath, TransformDocument } from "./types.ts";
+import { mappingNeedsTargetArrayAncestor } from "./validate.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -97,6 +98,7 @@ export function applyTransform(source: unknown, document: TransformDocument): Js
   const target: JsonObject = {};
   for (const mapping of document.mappings) {
     if (mapping.kind !== "copy") continue;
+    if (mappingNeedsTargetArrayAncestor(mapping)) continue;
     applyCopy(source, target, mapping);
   }
   return target;
