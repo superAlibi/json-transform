@@ -39,7 +39,7 @@ pnpm release              # 仅 packages/** build + publish
 ## 硬约束
 
 - 映射写在独立变换文档里，不得写入 schema 的 `ui:*`。
-- 路径用结构化段（`property` / `items`），不要把编辑器 UI 的 `string[]` 当唯一路径。
+- 变换文档的 `from` / `scope` 用 JSON Forms 指针。schema 树内部仍可用结构化段（`property` / `items`），不要把编辑器 UI 的 `string[]` 当唯一路径。
 - `@jse-transform/core` 无框架依赖；`@jse-transform/vue` 无 UI kit。二者都不依赖 Nuxt UI。
 - `@jse-transform/vue-nuxt` 是 Nuxt UI renderer set 与默认主题（对齐 `@jse-editor/vue-nuxt`），宿主可以是普通 Vue，不是独立 Nuxt 应用壳。
 - 映射拖放发生在本仓自己的源树 / 目标树上。不要把 DnD 放到 schema 编辑器属性行。

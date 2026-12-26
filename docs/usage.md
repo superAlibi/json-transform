@@ -2,6 +2,8 @@
 
 当前阶段只提供 Vue。应用最短路径：安装 `@jse-transform/vue` + `@jse-transform/vue-nuxt`。`@jse-transform/vue-nuxt` 是 Nuxt UI 默认主题，可在普通 Vue 应用中使用，不必创建 Nuxt 项目。
 
+本阶段先落地执行器。Vue 拖放写入层级 `keys` 文档是后续工作。
+
 ## 安装
 
 ```bash
@@ -46,17 +48,27 @@ const transform = ref<TransformDocument | undefined>(undefined);
 </template>
 ```
 
-- 拖：把源字段拖到目标字段。
-- 挑：在目标字段的选择器里选源字段。
-- 源字段类型必须与目标字段类型兼容；不匹配时编辑器拒绝这次拖放或挑选，并提示类型不匹配。
-- **Edit source schema** / **Edit target schema** 才打开 `@jse-editor/vue-nuxt`。映射主视图不使用 schema 编辑器属性行做拖放。
+- 编辑器绘制源树和目标树。
+- **Edit source schema** / **Edit target schema** 才打开 `@jse-editor/vue-nuxt`。
+- 本阶段不通过拖放或挑选写入 `keys` 文档。
 
-自组 UI 时只装 `@jse-transform/vue`，使用 `createVueTransformStore` 与 `createMappingInteraction`。
+自组 UI 时只装 `@jse-transform/vue`，使用 `createVueTransformStore`。
 
-## 执行映射
+## 执行变换
 
 ```ts
 import { applyTransform } from "@jse-transform/core";
 
-applyTransform({ username: "Ada" }, transformDocument);
+const output = await applyTransform(
+  { username: "Ada" },
+  {
+    kind: "transform",
+    version: 1,
+    keys: { name: { from: "#/properties/username" } },
+  },
+  {
+    sourceSchema: { type: "object", properties: { username: { type: "string" } } },
+    targetSchema: { type: "object", properties: { name: { type: "string" } } },
+  },
+);
 ```

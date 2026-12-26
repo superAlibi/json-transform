@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "Framework-agnostic transform document, structured schema paths, path validation, and apply mappings",
+  "description": "Framework-agnostic keys transform document, JSON Forms pointers, and transform executor",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {

@@ -1,8 +1,6 @@
 import {
   createEmptyTransformDocument,
   createTransformStore,
-  type Mapping,
-  type SchemaPath,
   type TransformDocument,
   type TransformStore,
 } from "@jse-transform/core";
@@ -28,11 +26,6 @@ export function createVueTransformStore(
     getSnapshot: () => inner.getSnapshot(),
     subscribe: (listener) => inner.subscribe(listener),
     replaceDocument: (next) => inner.replaceDocument(next),
-    addMapping: (input) => inner.addMapping(input),
-    removeMapping: (id) => inner.removeMapping(id),
-    clearTarget: (target) => inner.clearTarget(target),
-    getMappingForTarget: (target: SchemaPath): Mapping | undefined =>
-      inner.getMappingForTarget(target),
   };
 }
 

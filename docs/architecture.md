@@ -33,9 +33,10 @@ jse-transform-monorepo/
 ## 2. 运行时数据
 
 - 源 schema、目标 schema：标准 JSON Schema，由宿主或编辑器持有。
-- 变换文档：`@jse-transform/core` 自己的 store。Mappings 不进入 schema store，也不写入 `ui:*`。
-- 读取源数组内部字段的 mapping，目标路径必须有 array 祖先；否则 core 判定无效且不执行。整段数组对整段数组仍然有效。见 [ADR-0007](./adr/0007-source-array-field-needs-target-array.md)。
-- mapping 的源节点类型与目标节点类型必须兼容；不兼容则 core 判定无效。Vue 编辑器拒绝这次拖放或挑选，并提示类型不匹配。不做类型强制转换。见 [ADR-0008](./adr/0008-mapping-requires-compatible-types.md)。
+- 变换文档：`@jse-transform/core` 自己的 store。文档是层级 `keys` AST，不进入 schema store，也不写入 `ui:*`。见 [ADR-0009](./adr/0009-hierarchical-keys-transform-document.md)。
+- 读取源数组内部字段时，目标必须有 array 祖先。整段数组对整段数组仍然有效。见 [ADR-0007](./adr/0007-source-array-field-needs-target-array.md)。
+- 源节点类型与目标节点类型必须兼容。不做隐式强制转换。需要转换时只使用文档里的 `effect` 函数。见 [ADR-0008](./adr/0008-mapping-requires-compatible-types.md) 与 [ADR-0011](./adr/0011-effect-functions-and-unspecified-filter-handoff.md)。
+- 执行器始终使用源 schema 与目标 schema。缺字段、缺少数组或空数组直接失败。源 JSON 校验是可选 hook。见 [ADR-0010](./adr/0010-executor-schemas-and-missing-values.md)。
 
 ## 3. 界面
 

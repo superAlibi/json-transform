@@ -1,37 +1,53 @@
-# Spec: Transform document
+# Spec: Transform document and executor
 
-RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0002](../adr/0002-structured-schema-paths.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), and [ADR-0008](../adr/0008-mapping-requires-compatible-types.md).
+RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0010](../adr/0010-executor-schemas-and-missing-values.md), and [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md).
 
 ## Document
 
-1. `@jse-transform/core` MUST export `TransformDocument` with `version: 1` and `mappings[]`.
-2. Each mapping MUST have `id`, `source`, `target`, and `kind`.
-3. First version MUST support `kind: "copy"` only.
-4. Mapping data MUST NOT be written into source or target schema `ui:*` fields.
+1. `@jse-transform/core` MUST export `TransformDocument` with `kind: "transform"`, `version: 1`, and optional `keys`.
+2. Mapping data MUST NOT be written into source or target schema `ui:*` fields.
+3. Omitting `keys` MUST mean a direct copy of the corresponding source value. Declaring `keys` MUST mean the result contains only those keys.
+4. A reader MUST fail when a document or node carries an unknown key, including a node-level `transform` key.
+5. The document describes one source. The executor MUST reject multi-source input.
 
-## Paths
+## Pointers
 
-5. Paths MUST be arrays of `{ kind: "property", name }` and `{ kind: "items" }`.
-6. `validatePath` MUST accept object properties and array-item object fields that exist on the schema.
-7. `validatePath` MUST reject a path that names an array item field without an `items` segment.
-8. `validatePath` MUST reject the empty root path for a mapping endpoint.
+6. Without `scope`, `from` MUST be a complete source-schema pointer starting at `#`.
+7. With `scope`, `from` MUST use JSON Forms pointer syntax. The executor MUST drop a leading `#/` from `from` and concatenate the rest onto `scope`. It MUST NOT treat that `from` as a root pointer.
+8. Empty `from` `""` with `scope` MUST read the node named by `scope`. `""` is not `#`.
+9. `scope` MUST be one string pointer. An array or list MUST fail.
+10. A node outside an array iteration domain MUST NOT carry `scope`. A node inside an array iteration domain MUST carry `scope`.
+11. Object fields in a pointer MUST use `properties/<name>`. Array elements MUST use `items`. Pointers MUST NOT contain instance indexes.
+12. After concatenation, the pointer MUST resolve on the source schema. A concatenated node MUST sit under the named `scope`.
+13. Structured `{ kind: "property" | "items" }` paths MAY still be used to walk schema trees in the editor. They MUST NOT be the stored `from` / `scope` form.
 
-## Mapping rules
+## Arrays, scope, and flatten
 
-9. A target field MUST have at most one inbound mapping. Adding a mapping for an occupied target MUST replace the previous inbound mapping.
-10. One source field MAY map to many targets (fan-out).
-11. After a schema edit, `validateDocument` MUST mark mappings whose source or target path no longer resolves; the store MUST NOT silently rewrite those paths.
-12. When a mapping source path passes through an array `items` node, the target path MUST have at least one array ancestor. Otherwise `validateMapping` MUST mark the mapping invalid.
-13. Mapping a whole source array onto a whole target array MUST remain valid. That target array itself is sufficient; the target path MUST NOT be required to have an extra array ancestor beyond that array.
-14. Array aggregation is out of scope. Mapping an array-item field onto a target field with no array ancestor MUST NOT be treated as aggregation and MUST be invalid.
-15. A mapping MUST be valid only when the source node type and the target node type are compatible: `string` with `string`, `number` with `number`, `integer` with `integer` or `number`, `boolean` with `boolean`, `object` with `object`, and `array` with `array`.
-16. Type coercion MUST NOT be applied. A pair that is not listed in rule 15, including `number` onto `integer`, MUST make `validateMapping` mark the mapping invalid.
-17. Nested array index scope is out of scope.
+14. Array identity MUST come from the current target schema node. The document MUST NOT store JSON Schema `type`.
+15. An array node's `from` MUST name the source array to iterate. With `keys`, the executor MUST rebuild each kept item from those keys. Without `keys`, it MUST copy the source array.
+16. `scope` pointing at an opened ancestor object MUST read that object statically, with no iteration index. `scope` pointing at `items` MUST read the current element of that iteration scope. An inner `items` scope MUST use the current outer iteration context.
+17. When a deeper source field is written to a shallower target array, the executor MUST iterate every upper source array, then the current source array. Output order MUST be outer index first, then inner index.
+18. A value read from inside a source array MUST have a target array ancestor. Mapping a whole source array onto a whole target array remains valid.
+19. Iteration indexes MUST NOT be written to the result and MUST NOT be mappable values.
+
+## Types and effects
+
+20. Ordinary mapping MUST accept only compatible types: `string` with `string`, `number` with `number`, `integer` with `integer` or `number`, `boolean` with `boolean`, `object` with `object`, and `array` with `array`. `number` onto `integer` MUST fail. There MUST be no implicit coercion.
+21. `effect` MUST be a list of `{ name, params }` run in order. Allowed names are `filter`, `group`, `upperCase`, `lowerCase`, `numberToString`, `parseNumber`, `eq`, `neq`, `gt`, `gte`, `lt`, and `lte`. Any other name MUST fail.
+22. An effect param MUST be an atomic constant (`string`, `number`, or `boolean`) or a source pointer object using the same `from` / `scope` rules as a node.
+23. After a conversion function, the converted value MUST be compared with the target schema node.
+24. `filter` MUST apply only to an array node itself. An atomic key inside an iteration MUST NOT use the `filter` effect. The executor MUST reject such a document with a clear error.
+25. `filter` on an array MUST keep items as follows: a source pointer paired with an atomic constant keeps items whose source value is strictly equal to the constant; source pointers alone keep items whose every referenced value is truthy.
+26. `group` MUST create dynamic object keys when the target node has no fixed `properties` and `additionalProperties` is a schema. When the target node already has fixed properties, `group` MUST keep items whose group key equals an existing property name and MUST NOT add other keys.
+27. If one `effect` list contains `eq`, `neq`, `gt`, `gte`, `lt`, or `lte` and a later `filter`, the executor MUST fail with an error that the comparison-to-filter handoff rule is unspecified.
 
 ## Apply
 
-18. `applyTransform(source, document)` MUST be a pure function.
-19. Copying a scalar property MUST write that value onto the target property path.
-20. Copying an array-item field onto another array-item field MUST map each source array element.
-21. `applyTransform` MUST NOT apply a mapping whose source path passes through an array `items` node and whose target path has no array ancestor.
-22. When source and target schemas are provided, `applyTransform` MUST NOT apply a mapping whose source and target types are incompatible.
+28. `applyTransform(source, document, options)` MUST be async. `options.sourceSchema` MUST be required. When `options.targetSchema` is omitted, the executor MUST use a clone of the source schema.
+29. The executor MUST validate the produced result against the current target schema and MUST NOT insert schema defaults.
+30. `options.validateSource` is optional. When omitted, the executor MUST NOT validate the source JSON. When present, the hook MUST return a result object, which MAY be a Promise. A missing result or `ok: false` MUST stop the run. The package MUST NOT export a source JSON validator.
+31. A missing mapped source value MUST fail the run. The error MUST name the reason, the missing field, and the expected value, and MUST NOT return a target.
+32. A missing optional source array MUST fail the run with the same error shape.
+33. A source array that exists and is `[]` MUST fail the run with the same error shape.
+34. A target `required` key that has no value MUST fail the run when the reason is not already covered by rules 31–33.
+35. Unmapped keys that the target schema does not require MAY be absent.

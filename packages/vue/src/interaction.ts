@@ -1,14 +1,4 @@
-import {
-  clonePath,
-  createMapping,
-  formatPath,
-  type JSONSchema,
-  type SchemaPath,
-  SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH,
-  schemaNodeType,
-  validateMapping,
-  validatePath,
-} from "@jse-transform/core";
+import { clonePath, type JSONSchema, type SchemaPath } from "@jse-transform/core";
 import { type InjectionKey, inject, provide, reactive } from "vue";
 import { useTransformStore, type VueTransformStore } from "./store.ts";
 
@@ -44,22 +34,12 @@ export const MappingInteractionKey: InjectionKey<MappingInteraction> = Symbol(
   "jse-transform-interaction",
 );
 
-function typeMismatchMessage(
-  sourceSchema: JSONSchema,
-  targetSchema: JSONSchema,
-  source: SchemaPath,
-  target: SchemaPath,
-): string {
-  const sourceResolved = validatePath(sourceSchema, source).schema;
-  const targetResolved = validatePath(targetSchema, target).schema;
-  const sourceType = (sourceResolved ? schemaNodeType(sourceResolved) : undefined) ?? "unknown";
-  const targetType = (targetResolved ? schemaNodeType(targetResolved) : undefined) ?? "unknown";
-  return `Types do not match: ${formatPath(source)} is ${sourceType}, ${formatPath(target)} is ${targetType}`;
-}
+const DEFERRED =
+  "Vue drag and pick for the keys document are not in this stage; the executor runs the document.";
 
 export function createMappingInteraction(
-  store: VueTransformStore,
-  options: MappingInteractionOptions = {},
+  _store: VueTransformStore,
+  _options: MappingInteractionOptions = {},
 ): MappingInteraction {
   const state = reactive<MappingInteractionState>({
     draggingSource: null,
@@ -69,33 +49,13 @@ export function createMappingInteraction(
     rejectionCount: 0,
   });
 
-  const rejectTypeMismatch = (message: string): false => {
-    state.lastRejection = message;
+  const refuse = (): false => {
+    state.lastRejection = DEFERRED;
     state.rejectionCount += 1;
     state.draggingSource = null;
     state.pickingTarget = null;
     state.hoverTarget = null;
     return false;
-  };
-
-  const map = (source: SchemaPath, target: SchemaPath): boolean => {
-    const schemas = options.getSchemas?.();
-    if (schemas) {
-      const mapping = createMapping({ source, target, kind: "copy" });
-      const result = validateMapping(schemas.sourceSchema, schemas.targetSchema, mapping);
-      if (result.issues.includes(SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH)) {
-        return rejectTypeMismatch(
-          typeMismatchMessage(schemas.sourceSchema, schemas.targetSchema, source, target),
-        );
-      }
-    }
-
-    store.addMapping({ source: clonePath(source), target: clonePath(target), kind: "copy" });
-    state.draggingSource = null;
-    state.pickingTarget = null;
-    state.hoverTarget = null;
-    state.lastRejection = null;
-    return true;
   };
 
   return {
@@ -111,10 +71,8 @@ export function createMappingInteraction(
     hover(target) {
       state.hoverTarget = target ? clonePath(target) : null;
     },
-    dropOnTarget(target, source) {
-      const from = source ?? state.draggingSource;
-      if (!from) return false;
-      return map(from, target);
+    dropOnTarget() {
+      return refuse();
     },
     startPick(target) {
       state.pickingTarget = clonePath(target);
@@ -123,9 +81,9 @@ export function createMappingInteraction(
     cancelPick() {
       state.pickingTarget = null;
     },
-    pickSource(source) {
+    pickSource() {
       if (!state.pickingTarget) return false;
-      return map(source, state.pickingTarget);
+      return refuse();
     },
   };
 }

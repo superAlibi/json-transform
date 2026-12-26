@@ -13,7 +13,7 @@ import {
   provideMappingInteraction,
   provideTransformStore,
 } from "@jse-transform/vue";
-import { computed, ref, watch } from "vue";
+import { ref, watch } from "vue";
 import MappingList from "./MappingList.vue";
 import SchemaMappingTree from "./SchemaMappingTree.vue";
 import JstButton from "./ui/JstButton.vue";
@@ -68,13 +68,27 @@ store.subscribe((document) => {
 
 const editing = ref<"source" | "target" | null>(null);
 
-const preview = computed(() => {
-  if (props.sampleSource === undefined) return null;
-  return applyTransform(props.sampleSource, store.document.value, {
-    sourceSchema: props.sourceSchema,
-    targetSchema: props.targetSchema,
-  });
-});
+const preview = ref<string | null>(null);
+
+watch(
+  () => [props.sampleSource, store.document.value, props.sourceSchema, props.targetSchema] as const,
+  async () => {
+    if (props.sampleSource === undefined) {
+      preview.value = null;
+      return;
+    }
+    try {
+      const result = await applyTransform(props.sampleSource, store.document.value, {
+        sourceSchema: props.sourceSchema,
+        targetSchema: props.targetSchema,
+      });
+      preview.value = JSON.stringify(result, null, 2);
+    } catch (error) {
+      preview.value = error instanceof Error ? error.message : String(error);
+    }
+  },
+  { immediate: true, deep: true },
+);
 
 function onSourceSchema(schema: EditorJSONSchema) {
   emit("update:sourceSchema", schema as JSONSchema);
@@ -163,7 +177,7 @@ function onTargetSchema(schema: EditorJSONSchema) {
       <div class="jst-preview-head">
         <h2>Apply preview</h2>
       </div>
-      <pre>{{ JSON.stringify(preview, null, 2) }}</pre>
+      <pre>{{ preview }}</pre>
     </JstCard>
   </div>
 </template>
