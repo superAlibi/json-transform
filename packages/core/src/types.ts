@@ -5,27 +5,59 @@ export type { JSONSchema };
 /** Transform document format version. */
 export const TRANSFORM_DOCUMENT_VERSION = 1 as const;
 
+export const TRANSFORM_DOCUMENT_KIND = "transform" as const;
+
 /**
- * Structured schema path. Unlike the schema editor UI `string[]` path,
- * array item fields include an explicit `items` segment.
+ * Structured schema path used by schema-tree walks. Unlike the schema editor
+ * UI `string[]` path, array item fields include an explicit `items` segment.
+ * Transform documents store JSON Forms pointers, not this path form.
  */
 export type SchemaPathSegment = { kind: "property"; name: string } | { kind: "items" };
 
 export type SchemaPath = SchemaPathSegment[];
 
-/** First-version mapping kind: copy the source value onto the target. */
-export type MappingKind = "copy";
+export type AtomicValue = string | number | boolean;
 
-export interface Mapping {
-  id: string;
-  source: SchemaPath;
-  target: SchemaPath;
-  kind: MappingKind;
+export interface SourcePointer {
+  scope?: string;
+  from: string;
+}
+
+export type EffectParam = SourcePointer | AtomicValue;
+
+export const EFFECT_NAMES = [
+  "filter",
+  "group",
+  "upperCase",
+  "lowerCase",
+  "numberToString",
+  "parseNumber",
+  "eq",
+  "neq",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
+] as const;
+
+export type EffectName = (typeof EFFECT_NAMES)[number];
+
+export interface EffectItem {
+  name: EffectName;
+  params: EffectParam[];
+}
+
+export interface TransformNode {
+  from?: string;
+  scope?: string;
+  keys?: Record<string, TransformNode>;
+  effect?: EffectItem[];
 }
 
 export interface TransformDocument {
+  kind: typeof TRANSFORM_DOCUMENT_KIND;
   version: typeof TRANSFORM_DOCUMENT_VERSION;
-  mappings: Mapping[];
+  keys?: Record<string, TransformNode>;
 }
 
 export type PathIssueCode =
@@ -44,17 +76,9 @@ export interface PathValidation {
   message?: string;
 }
 
-export interface MappingValidation {
-  ok: boolean;
-  mapping: Mapping;
-  source: PathValidation;
-  target: PathValidation;
-  issues: string[];
-}
-
 export interface DocumentValidation {
   ok: boolean;
-  mappings: MappingValidation[];
+  issues: string[];
 }
 
 export interface SchemaTreeNode {
@@ -65,4 +89,20 @@ export interface SchemaTreeNode {
   schema: JSONSchema;
   mappable: boolean;
   children: SchemaTreeNode[];
+}
+
+export interface SourceValidationResult {
+  ok: boolean;
+  issues?: string[];
+}
+
+export type ValidateSourceHook = (
+  source: unknown,
+  schema: JSONSchema,
+) => SourceValidationResult | Promise<SourceValidationResult>;
+
+export interface ApplyTransformOptions {
+  sourceSchema: JSONSchema;
+  targetSchema?: JSONSchema;
+  validateSource?: ValidateSourceHook;
 }

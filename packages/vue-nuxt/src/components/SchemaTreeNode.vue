@@ -23,9 +23,9 @@ const props = defineProps<{
 const store = useTransformStore();
 const interaction = useMappingInteraction();
 
-const mapping = computed(() => {
+const mapping = computed((): { source: SchemaPath } | undefined => {
   void store.document.value;
-  return props.side === "target" ? store.getMappingForTarget(props.node.path) : undefined;
+  return undefined;
 });
 
 const sourceOptions = computed(() => listMappablePaths(props.sourceSchema));

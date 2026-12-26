@@ -1,11 +1,11 @@
 export type {
+  ApplyTransformOptions,
   DocumentValidation,
   JSONSchema,
-  Mapping,
-  MappingKind,
   SchemaPath,
   SchemaTreeNode,
   TransformDocument,
+  TransformNode,
 } from "@jse-transform/core";
 export {
   applyTransform,

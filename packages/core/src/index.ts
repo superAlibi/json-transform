@@ -1,15 +1,10 @@
-export { type ApplyTransformSchemas, applyTransform } from "./apply.ts";
+export { applyTransform, defaultTargetSchema } from "./apply.ts";
 export {
   cloneTransformDocument,
   createEmptyTransformDocument,
-  createMapping,
-  createMappingId,
-  findMappingByTarget,
-  findMappingsBySource,
-  removeMappingById,
-  removeMappingByTarget,
-  upsertMapping,
+  parseTransformDocument,
 } from "./document.ts";
+export { TransformError } from "./error.ts";
 export {
   appendItems,
   appendProperty,
@@ -23,6 +18,11 @@ export {
   propertySegment,
 } from "./path.ts";
 export {
+  concatScopeAndFrom,
+  formatJsonFormsPointer,
+  parseJsonFormsPointer,
+} from "./pointer.ts";
+export {
   buildSchemaTree,
   listMappablePaths,
   resolveSchemaAtPath,
@@ -35,24 +35,32 @@ export {
   schemaNodeType,
 } from "./typeCompat.ts";
 export type {
+  ApplyTransformOptions,
+  AtomicValue,
   DocumentValidation,
+  EffectItem,
+  EffectName,
+  EffectParam,
   JSONSchema,
-  Mapping,
-  MappingKind,
-  MappingValidation,
   PathIssueCode,
   PathValidation,
   SchemaPath,
   SchemaPathSegment,
   SchemaTreeNode,
+  SourcePointer,
+  SourceValidationResult,
   TransformDocument,
+  TransformNode,
+  ValidateSourceHook,
 } from "./types.ts";
-export { TRANSFORM_DOCUMENT_VERSION } from "./types.ts";
 export {
-  mappingHasIncompatibleTypes,
-  mappingNeedsTargetArrayAncestor,
+  EFFECT_NAMES,
+  TRANSFORM_DOCUMENT_KIND,
+  TRANSFORM_DOCUMENT_VERSION,
+} from "./types.ts";
+export {
+  FILTER_ONLY_ON_ARRAY_NODE,
   SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH,
   SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY,
   validateDocument,
-  validateMapping,
 } from "./validate.ts";

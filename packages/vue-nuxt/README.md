@@ -4,7 +4,7 @@
 
 不要求宿主是 Nuxt 应用；peer 为 `vue >= 3.4`。`@jse-transform/core` 与 `@jse-transform/vue` 不依赖 Nuxt UI。
 
-自己绘制可拖拽源树和可放置目标树。仅在用户编辑源或目标 **schema 结构** 时打开 `@jse-editor/vue-nuxt`。
+自己绘制源树和目标树。仅在用户编辑源或目标 **schema 结构** 时打开 `@jse-editor/vue-nuxt`。本阶段不通过拖放写入层级 `keys` 文档。
 
 ## 安装
 
@@ -48,4 +48,4 @@ const targetSchema = ref<JSONSchema>({
 </template>
 ```
 
-把源字段拖到目标字段，或在目标字段上挑选源字段。两侧类型不匹配时，编辑器拒绝这次选择并提示类型不匹配。映射保存在独立变换文档中。
+编辑器绘制源树和目标树。映射保存在独立变换文档中。本阶段不通过拖放或挑选写入层级 `keys` 文档。

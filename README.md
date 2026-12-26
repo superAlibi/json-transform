@@ -2,13 +2,13 @@
 
 Visual editor for mapping one JSON Schema structure onto another.
 
-Create a mapping by dragging a source field onto a target field, or by picking a source field on the target field. Source and target **schema structure** editing reuses published [`@jse-editor`](https://github.com/superAlibi/json-schema-editor) packages. Mapping data stays in a separate transform document and is never written into schema `ui:*` fields.
+The transform document is a hierarchical `keys` AST. `@jse-transform/core` executes that document. Source and target **schema structure** editing reuses published [`@jse-editor`](https://github.com/superAlibi/json-schema-editor) packages. Mapping data stays in a separate transform document and is never written into schema `ui:*` fields. Vue drag writing of the keys document comes later.
 
 ## Packages
 
 | Package | Description |
 | --- | --- |
-| [`@jse-transform/core`](./packages/core) | Transform document, structured schema paths, path validation, `applyTransform`. No framework. |
+| [`@jse-transform/core`](./packages/core) | Hierarchical keys transform document, JSON Forms pointers, and `applyTransform`. No framework. |
 | [`@jse-transform/vue`](./packages/vue) | Vue binding, transform store, drag/pick state. No UI kit. |
 | [`@jse-transform/vue-nuxt`](./packages/vue-nuxt) | Nuxt UI renderer set, default theme, and `TransformEditor`. Works in plain Vue. Own mapping trees; opens `@jse-editor/vue-nuxt` only to edit schema structure. |
 | `packages/react` | Reserved. |
@@ -16,14 +16,12 @@ Create a mapping by dragging a source field onto a target field, or by picking a
 | `packages/solid` | Reserved. |
 | [`apps/docs`](./apps/docs) | Private playground. Not published. |
 
-## First version
+## Current stage
 
-- Object properties and array item object fields
-- Mapping kind: `copy`
-- One inbound mapping per target field
-- Fan-out from one source to many targets
-- Both schema trees and the mapping list on screen
-- Source and target field types must be compatible; mismatches are rejected
+- Hierarchical `keys` transform document
+- Nested arrays, flatten, ancestor-object reads, and built-in `effect` functions
+- Target schema always exists; missing values fail the run
+- Vue editor draws schema trees; keys drag editing is a later change
 
 ## Run the editor
 

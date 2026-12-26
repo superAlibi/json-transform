@@ -2,13 +2,13 @@ import "./styles/editor.css";
 import "./styles/nuxtui.css";
 
 export type {
+  ApplyTransformOptions,
   DocumentValidation,
   JSONSchema,
-  Mapping,
-  MappingKind,
   SchemaPath,
   SchemaTreeNode,
   TransformDocument,
+  TransformNode,
 } from "@jse-transform/core";
 export {
   applyTransform,
