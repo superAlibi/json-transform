@@ -661,6 +661,31 @@ export function compatibleFieldOptions(
   );
 }
 
+function opensIteration(targetNode: JSONSchema, effect: EffectItem[] | undefined): boolean {
+  const kind = targetKindOf(targetNode);
+  return (
+    kind === "array" ||
+    (kind === "dynamic" && Boolean(effect?.some((item) => item.name === "group")))
+  );
+}
+
+/**
+ * `from` options for a target key outside any iteration: every source field
+ * reached from the root through object properties, never through an array.
+ * Types are not matched. A target array or group node opens an iteration, so
+ * it still needs a compatible source array.
+ */
+export function rootFieldOptions(
+  sourceSchema: JSONSchema,
+  targetNode: JSONSchema,
+  effect: EffectItem[] | undefined,
+): SourceFieldOption[] {
+  if (opensIteration(targetNode, effect)) {
+    return compatibleFieldOptions(sourceSchema, targetNode, effect);
+  }
+  return sourceFieldsUnderScope(sourceSchema);
+}
+
 /** Atomic source fields under `scope`, for effect params. */
 export function atomicFieldOptions(sourceSchema: JSONSchema, scope?: string): SourceFieldOption[] {
   return sourceFieldsUnderScope(sourceSchema, scope).filter(
@@ -722,9 +747,10 @@ export function nodeAt(document: TransformDocument, keyPath: KeyPath): Transform
 }
 
 /**
- * Plan the node a source pointer writes onto a target key. Rejects type
- * mismatches, reads inside a source array without an opened target array
- * ancestor, and scopes that cannot execute the read.
+ * Plan the node a source pointer writes onto a target key. Rejects reads
+ * inside a source array without an opened target array ancestor, and scopes
+ * that cannot execute the read. Type mismatches are rejected only inside an
+ * iteration and on nodes that open one.
  */
 export function planSourceMapping(
   sourceSchema: JSONSchema,
@@ -742,12 +768,14 @@ export function planSourceMapping(
   if (!sourceNode) return { ok: false, reason: `Source ${pointer} is not on the source schema` };
   const existing = nodeAt(document, keyPath);
   const effect = existing?.effect;
-  const fit = sourceFitsTarget(sourceNode, targetNode, effect);
-  if (!fit.ok) {
-    return {
-      ok: false,
-      reason: `${fit.reason} (${pointerLabel(pointer)} → ${keyPathLabel(keyPath)})`,
-    };
+  if (context.iterating || opensIteration(targetNode, effect)) {
+    const fit = sourceFitsTarget(sourceNode, targetNode, effect);
+    if (!fit.ok) {
+      return {
+        ok: false,
+        reason: `${fit.reason} (${pointerLabel(pointer)} → ${keyPathLabel(keyPath)})`,
+      };
+    }
   }
 
   const next: TransformNode = {};
@@ -1035,8 +1063,10 @@ export function fitTransformDocument(
     if (state.iterating && !scopeCanExecute(node.scope as string, pointer)) {
       return clear(keyPath, "scope cannot execute this read");
     }
-    const fit = sourceFitsTarget(sourceNode, schema, node.effect);
-    if (!fit.ok) return clear(keyPath, fit.reason ?? SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH);
+    if (state.iterating) {
+      const fit = sourceFitsTarget(sourceNode, schema, node.effect);
+      if (!fit.ok) return clear(keyPath, fit.reason ?? SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH);
+    }
     const paramIssue = paramsFit(node.effect, state.iterating, options);
     if (paramIssue) return clear(keyPath, paramIssue);
     return node;

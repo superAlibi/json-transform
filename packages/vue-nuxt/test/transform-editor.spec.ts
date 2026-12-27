@@ -7,6 +7,15 @@ const sourceSchema = {
   properties: {
     username: { type: "string" as const, title: "Username" },
     age: { type: "integer" as const, title: "Age" },
+    profile: {
+      type: "object" as const,
+      properties: {
+        geo: {
+          type: "object" as const,
+          properties: { lat: { type: "number" as const } },
+        },
+      },
+    },
     addresses: {
       type: "array" as const,
       items: {
@@ -82,13 +91,20 @@ describe("TransformEditor", () => {
     expect(wrapper.find("[data-jst-key='username']").exists()).toBe(true);
   });
 
-  it("offers only compatible fields and writes the picked mapping", async () => {
+  it("offers every root object path without a type filter and writes the picked mapping", async () => {
     const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
     await wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").trigger("click");
     const labels = wrapper
       .findAll("[data-jst-key='name'] [data-jst-from-select] li[role='option']")
       .map((item) => item.attributes("data-value"));
-    expect(labels).toEqual(["#/properties/username"]);
+    expect(labels).toEqual([
+      "#/properties/username",
+      "#/properties/age",
+      "#/properties/profile",
+      "#/properties/profile/properties/geo",
+      "#/properties/profile/properties/geo/properties/lat",
+      "#/properties/addresses",
+    ]);
     await wrapper
       .find("[data-jst-key='name'] [data-jst-from-select] li[role='option']")
       .trigger("click");
@@ -102,6 +118,15 @@ describe("TransformEditor", () => {
     expect(wrapper.find("[data-jst-key='name']").attributes("data-jst-mapped-from")).toBe(
       "username",
     );
+  });
+
+  it("maps a deep root field whose type differs from the target key", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await pickOption(wrapper, "[data-jst-key='name'] [data-jst-from-select]", "profile.geo.lat");
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys).toEqual({
+      name: { from: "#/properties/profile/properties/geo/properties/lat" },
+    });
+    expect(wrapper.find("[data-jst-mapping-error]").exists()).toBe(false);
   });
 
   it("picks scope and from inside an array", async () => {

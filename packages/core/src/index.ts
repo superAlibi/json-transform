@@ -35,6 +35,7 @@ export {
   pointerLabel,
   relativeFrom,
   relativeLabel,
+  rootFieldOptions,
   SCALAR_CONVERSIONS,
   type ScopeOption,
   type SourceFieldNode,

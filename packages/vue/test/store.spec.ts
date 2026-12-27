@@ -67,10 +67,22 @@ describe("drag and pick interaction", () => {
     expect(store.document.value.keys?.name).toEqual({ from: "#/properties/username" });
   });
 
-  it("rejects an incompatible pick with the reason", () => {
-    const { store, interaction } = setup();
+  it("offers and writes a root field whose type differs from the target key", () => {
+    const { store, editor, interaction } = setup();
+    expect(editor.fieldOptions(["name"]).map((option) => option.pointer)).toEqual([
+      "#/properties/username",
+      "#/properties/age",
+      "#/properties/addresses",
+    ]);
     interaction.startPick(["name"]);
-    expect(interaction.pickSource("#/properties/age")).toBe(false);
+    expect(interaction.pickSource("#/properties/age")).toBe(true);
+    expect(store.document.value.keys?.name).toEqual({ from: "#/properties/age" });
+  });
+
+  it("rejects a non-array pick on a target array with the reason", () => {
+    const { store, interaction } = setup();
+    interaction.startPick(["shipping"]);
+    expect(interaction.pickSource("#/properties/username")).toBe(false);
     expect(interaction.state.lastRejection).toContain("source and target types do not match");
     expect(store.document.value.keys).toBeUndefined();
   });
@@ -112,7 +124,7 @@ describe("target schema switch", () => {
     let asked = 0;
     const flat: JSONSchema = {
       type: "object",
-      properties: { name: { type: "string" }, shipping: { type: "string" } },
+      properties: { name: { type: "string" } },
     };
     const switcher = createTargetSchemaSwitch({
       store,
