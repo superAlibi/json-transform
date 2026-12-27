@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), and [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)), and [ADR-0017](../adr/0017-mark-type-mismatch-in-root-from-list.md).
 
 ## Packages
 
