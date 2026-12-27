@@ -163,7 +163,9 @@ describe("TransformEditor", () => {
   it("marks root from options whose type differs from the target key", async () => {
     const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
     await wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").trigger("click");
-    const options = wrapper.findAll("[data-jst-key='name'] [data-jst-from-select] li[role='option']");
+    const options = wrapper.findAll(
+      "[data-jst-key='name'] [data-jst-from-select] li[role='option']",
+    );
     const marks = Object.fromEntries(
       options.map((item) => [
         item.attributes("data-value"),
