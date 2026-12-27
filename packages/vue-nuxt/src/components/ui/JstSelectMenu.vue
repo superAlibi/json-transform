@@ -89,11 +89,18 @@ function choose(option: JstSelectMenuOption) {
         :aria-selected="option.value === modelValue"
         :aria-disabled="option.disabled"
         :data-value="option.value"
+        :data-tone="option.tone"
+        :title="option.title"
         @click="choose(option)"
       >
         <span class="jst-selectmenu-option-label">{{ option.label }}</span>
-        <span v-if="option.description" class="jst-selectmenu-option-desc">
-          {{ option.description }}
+        <span v-if="option.description || option.badge" class="jst-selectmenu-option-meta">
+          <span v-if="option.description" class="jst-selectmenu-option-desc">
+            {{ option.description }}
+          </span>
+          <span v-if="option.badge" class="jst-selectmenu-option-badge" data-jst-option-badge>
+            {{ option.badge }}
+          </span>
         </span>
       </li>
       <li v-if="options.length === 0" class="jst-nuxtui-selectmenu-empty">{{ emptyText }}</li>

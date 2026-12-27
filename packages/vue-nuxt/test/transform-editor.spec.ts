@@ -160,6 +160,36 @@ describe("TransformEditor", () => {
     );
   });
 
+  it("marks root from options whose type differs from the target key", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").trigger("click");
+    const options = wrapper.findAll(
+      "[data-jst-key='name'] [data-jst-from-select] li[role='option']",
+    );
+    const marks = Object.fromEntries(
+      options.map((item) => [
+        item.attributes("data-value"),
+        item.find("[data-jst-option-badge]").exists()
+          ? item.find("[data-jst-option-badge]").text()
+          : null,
+      ]),
+    );
+    expect(marks).toEqual({
+      "#/properties/username": null,
+      "#/properties/age": "needs conversion",
+      "#/properties/profile": "no conversion fits",
+      "#/properties/profile/properties/geo": "no conversion fits",
+      "#/properties/profile/properties/geo/properties/lat": "needs conversion",
+      "#/properties/addresses": "no conversion fits",
+    });
+    const age = options.find((item) => item.attributes("data-value") === "#/properties/age");
+    expect(age?.attributes("data-tone")).toBe("warning");
+    expect(age?.find(".jst-selectmenu-option-desc").text()).toBe("integer");
+    expect(age?.attributes("title")).toContain("Convert with numberToString");
+    const username = options[0];
+    expect(username?.attributes("data-tone")).toBeUndefined();
+  });
+
   it("maps a deep root field whose type differs from the target key", async () => {
     const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
     await pickOption(wrapper, "[data-jst-key='name'] [data-jst-from-select]", "profile.geo.lat");

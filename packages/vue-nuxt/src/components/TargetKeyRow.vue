@@ -75,11 +75,19 @@ const scopeOptions = computed<JstSelectMenuOption[]>(() =>
 
 const fromOptions = computed<JstSelectMenuOption[]>(() => {
   void editor.document.value;
-  return editor.fieldOptions(keyPath.value, activeScope.value).map((option) => ({
-    value: option.pointer,
-    label: option.label,
-    description: option.typeLabel,
-  }));
+  return editor.fieldOptions(keyPath.value, activeScope.value).map((option) => {
+    const base = { value: option.pointer, label: option.label, description: option.typeLabel };
+    const mismatch = option.typeMismatch;
+    if (!mismatch) return base;
+    return {
+      ...base,
+      tone: "warning" as const,
+      badge: mismatch.conversions.length ? "needs conversion" : "no conversion fits",
+      title: mismatch.conversions.length
+        ? `${mismatch.reason}. Convert with ${mismatch.conversions.join(" or ")}.`
+        : `${mismatch.reason}. No built-in conversion fits.`,
+    };
+  });
 });
 
 const fromValue = computed(() =>
