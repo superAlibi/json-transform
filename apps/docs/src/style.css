@@ -38,25 +38,6 @@ body {
   font-size: 0.95rem;
 }
 
-.demo-host h3 {
-  margin: 1rem 0 0.5rem;
-  font-size: 0.85rem;
-}
-
-.demo-host textarea {
-  width: 100%;
-  min-height: 14rem;
-  box-sizing: border-box;
-  padding: 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.375rem;
-  font:
-    0.75rem ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-}
-
 .demo-toggle {
   display: flex;
   align-items: center;
@@ -72,9 +53,4 @@ body {
 
 .demo-muted {
   color: #64748b;
-}
-
-.demo-error {
-  color: #b91c1c;
-  font-size: 0.8125rem;
 }

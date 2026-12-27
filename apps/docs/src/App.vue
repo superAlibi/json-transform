@@ -130,42 +130,27 @@ const targetSchemaOptions = [
 const targetSchema = ref<JSONSchema>(shippingLabel);
 const transform = ref<TransformDocument>({ kind: "transform", version: 1 });
 
-const sampleText = ref(
-  JSON.stringify(
+const sampleSource = ref<unknown>({
+  username: "Ada Lovelace",
+  email: "ada@example.com",
+  age: 36,
+  address: { city: "London", geo: { lat: 51.5074, lng: -0.1278 } },
+  addresses: [
+    { street: "12 St James Square", city: "London", label: "home" },
+    { street: "1 Main Street", city: "Bath", label: "work" },
+    { street: "4 Royal Crescent", city: "Bath", label: "home" },
+  ],
+  orders: [
     {
-      username: "Ada Lovelace",
-      email: "ada@example.com",
-      age: 36,
-      address: { city: "London", geo: { lat: 51.5074, lng: -0.1278 } },
-      addresses: [
-        { street: "12 St James Square", city: "London", label: "home" },
-        { street: "1 Main Street", city: "Bath", label: "work" },
-        { street: "4 Royal Crescent", city: "Bath", label: "home" },
-      ],
-      orders: [
-        {
-          id: "A-1",
-          lines: [
-            { sku: "BK-1", kind: "book", qty: 1 },
-            { sku: "TY-7", kind: "toy", qty: 2 },
-          ],
-        },
-        { id: "A-2", lines: [{ sku: "BK-9", kind: "book", qty: 3 }] },
+      id: "A-1",
+      lines: [
+        { sku: "BK-1", kind: "book", qty: 1 },
+        { sku: "TY-7", kind: "toy", qty: 2 },
       ],
     },
-    null,
-    2,
-  ),
-);
-
-const sampleSource = computed(() => {
-  try {
-    return JSON.parse(sampleText.value) as unknown;
-  } catch {
-    return undefined;
-  }
+    { id: "A-2", lines: [{ sku: "BK-9", kind: "book", qty: 3 }] },
+  ],
 });
-const sampleInvalid = computed(() => sampleSource.value === undefined);
 
 const useHook = ref(false);
 const validateUsername: ValidateSourceHook = async (source) => {
@@ -193,28 +178,25 @@ function onTargetSchemaChange(change: { optionId: string; cleared: { path: strin
       v-model:source-schema="sourceSchema"
       v-model:target-schema="targetSchema"
       v-model:transform="transform"
+      v-model:sample-source="sampleSource"
       :target-schema-options="targetSchemaOptions"
-      :sample-source="sampleSource"
       :validate-source="validateSource"
       @target-schema-change="onTargetSchemaChange"
     />
     <section class="demo-host" aria-label="Host controls">
       <p class="demo-host-note">
-        Host controls below sit outside <code>TransformEditor</code>: they feed the sample source and
-        options into the three columns above.
+        Host controls below sit outside <code>TransformEditor</code>. The sample source is edited in
+        the editor's Source JSON column and bound with <code>v-model:sample-source</code>.
       </p>
-      <div class="demo-host-col">
-        <h2>Sample source (host)</h2>
-        <textarea v-model="sampleText" spellcheck="false" data-demo-sample />
-        <p v-if="sampleInvalid" class="demo-error">Sample source is not valid JSON.</p>
-      </div>
       <div class="demo-host-col">
         <h2>Host options</h2>
         <label class="demo-toggle">
           <input v-model="useHook" type="checkbox" data-demo-hook />
           Pass an async <code>validateSource</code> hook
         </label>
-        <h3>targetSchemaChange events</h3>
+      </div>
+      <div class="demo-host-col">
+        <h2>targetSchemaChange events</h2>
         <ul class="demo-events" data-demo-events>
           <li v-for="(event, index) in events" :key="index">{{ event }}</li>
           <li v-if="events.length === 0" class="demo-muted">No schema switch yet.</li>

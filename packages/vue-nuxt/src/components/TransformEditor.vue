@@ -26,6 +26,7 @@ import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import ConfirmSchemaDialog from "./ConfirmSchemaDialog.vue";
 import MappingList from "./MappingList.vue";
 import SourceFieldTree from "./SourceFieldTree.vue";
+import SourceJsonPanel from "./SourceJsonPanel.vue";
 import TargetKeyTree from "./TargetKeyTree.vue";
 import TargetSchemaSelect from "./TargetSchemaSelect.vue";
 import TransformPreview from "./TransformPreview.vue";
@@ -43,6 +44,7 @@ const props = withDefaults(
     targetSchemaOptions?: TargetSchemaOption[];
     includeSourceClone?: boolean;
     transform?: TransformDocument;
+    /** Sample source for the preview, edited in the Source JSON column. Bind with `v-model:sample-source`. */
     sampleSource?: unknown;
     /** Optional source JSON validation. When passed it must return a result, which may be a Promise. */
     validateSource?: ValidateSourceHook;
@@ -65,6 +67,7 @@ const emit = defineEmits<{
   "update:sourceSchema": [schema: JSONSchema];
   "update:targetSchema": [schema: JSONSchema];
   "update:transform": [document: TransformDocument];
+  "update:sampleSource": [source: unknown];
   targetSchemaChange: [
     change: { schema: JSONSchema; optionId: string; cleared: FitResult["cleared"] },
   ];
@@ -143,8 +146,40 @@ const switcher = createTargetSchemaSwitch({
   },
 });
 
+const formatSample = (value: unknown) =>
+  value === undefined ? "" : JSON.stringify(value, null, 2);
+const sampleSource = shallowRef<unknown>(props.sampleSource);
+const sampleText = ref(formatSample(props.sampleSource));
+const sampleError = ref<string | null>(null);
+
+watch(
+  () => props.sampleSource,
+  (next) => {
+    if (JSON.stringify(next) === JSON.stringify(sampleSource.value)) return;
+    sampleSource.value = next;
+    sampleText.value = formatSample(next);
+    sampleError.value = null;
+  },
+);
+
+function onSampleInput(text: string) {
+  sampleText.value = text;
+  let parsed: unknown;
+  if (text.trim() !== "") {
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      sampleError.value = error instanceof Error ? error.message : String(error);
+      return;
+    }
+  }
+  sampleError.value = null;
+  sampleSource.value = parsed;
+  emit("update:sampleSource", parsed);
+}
+
 const preview = useTransformPreview({
-  source: () => props.sampleSource,
+  source: () => (sampleError.value ? undefined : sampleSource.value),
   document: () => store.document.value,
   sourceSchema: () => sourceSchema.value,
   targetSchema: () => targetSchema.value,
@@ -197,57 +232,59 @@ function onTargetSchema(schema: EditorJSONSchema) {
       <JstButton variant="ghost" @click="editor.dismissRejection()">Dismiss</JstButton>
     </p>
 
-    <div class="jst-columns">
-      <section class="jst-column" data-jst-column="structure">
+    <div class="jst-boards" data-jst-row="mapping">
+      <JstCard class="jst-panel" data-jst-panel="source">
+        <div class="jst-panel-head">
+          <h2>Source fields</h2>
+          <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
+            {{ editing === "source" ? "Done editing" : "Edit source schema" }}
+          </JstButton>
+        </div>
+        <div class="jst-panel-body">
+          <div v-if="editing === 'source'" class="jst-schema-editor" data-jst-schema-editor="source">
+            <JsonSchemaEditor
+              :schema="sourceSchema"
+              :show-json-editor="false"
+              @update:schema="onSourceSchema"
+            />
+          </div>
+          <SourceFieldTree v-else />
+        </div>
+      </JstCard>
+
+      <JstCard class="jst-panel" data-jst-panel="target">
+        <div class="jst-panel-head">
+          <h2>Target keys</h2>
+          <div class="jst-panel-actions">
+            <TargetSchemaSelect :switcher="switcher" />
+            <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
+              {{ editing === "target" ? "Done editing" : "Edit target schema" }}
+            </JstButton>
+          </div>
+        </div>
+        <div class="jst-panel-body">
+          <div v-if="editing === 'target'" class="jst-schema-editor" data-jst-schema-editor="target">
+            <JsonSchemaEditor
+              :schema="targetSchema"
+              :show-json-editor="false"
+              @update:schema="onTargetSchema"
+            />
+          </div>
+          <TargetKeyTree v-else />
+        </div>
+      </JstCard>
+    </div>
+
+    <div class="jst-outputs" data-jst-row="data">
+      <section class="jst-column" data-jst-column="source">
         <header class="jst-column-head">
           <span class="jst-column-index">1</span>
           <div>
-            <h2>Original structure</h2>
-            <p>Source fields and the target keys you map them onto.</p>
+            <h2>Source JSON</h2>
+            <p>The sample source the transform reads.</p>
           </div>
         </header>
-        <div class="jst-structure">
-          <JstCard class="jst-panel" data-jst-panel="source">
-            <div class="jst-panel-head">
-              <h3>Source fields</h3>
-              <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
-                {{ editing === "source" ? "Done editing" : "Edit source schema" }}
-              </JstButton>
-            </div>
-            <div class="jst-panel-body">
-              <div v-if="editing === 'source'" class="jst-schema-editor" data-jst-schema-editor="source">
-                <JsonSchemaEditor
-                  :schema="sourceSchema"
-                  :show-json-editor="false"
-                  @update:schema="onSourceSchema"
-                />
-              </div>
-              <SourceFieldTree v-else />
-            </div>
-          </JstCard>
-
-          <JstCard class="jst-panel" data-jst-panel="target">
-            <div class="jst-panel-head">
-              <h3>Target keys</h3>
-              <div class="jst-panel-actions">
-                <TargetSchemaSelect :switcher="switcher" />
-                <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
-                  {{ editing === "target" ? "Done editing" : "Edit target schema" }}
-                </JstButton>
-              </div>
-            </div>
-            <div class="jst-panel-body">
-              <div v-if="editing === 'target'" class="jst-schema-editor" data-jst-schema-editor="target">
-                <JsonSchemaEditor
-                  :schema="targetSchema"
-                  :show-json-editor="false"
-                  @update:schema="onTargetSchema"
-                />
-              </div>
-              <TargetKeyTree v-else />
-            </div>
-          </JstCard>
-        </div>
+        <SourceJsonPanel :text="sampleText" :error="sampleError" @input="onSampleInput" />
       </section>
 
       <section class="jst-column" data-jst-column="document">
@@ -266,10 +303,10 @@ function onTargetSchema(schema: EditorJSONSchema) {
           <span class="jst-column-index">3</span>
           <div>
             <h2>Transform result</h2>
-            <p>The executor output for the sample source, or its error.</p>
+            <p>The executor output for the source JSON, or its error.</p>
           </div>
         </header>
-        <TransformPreview :state="preview" />
+        <TransformPreview :state="preview" :source-error="sampleError" />
       </section>
     </div>
 

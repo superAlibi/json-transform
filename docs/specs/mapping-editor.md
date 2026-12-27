@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0013](../adr/0013-three-column-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), and [ADR-0015](../adr/0015-type-check-after-effect-conversion.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), and [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)).
 
 ## Packages
 
@@ -49,11 +49,12 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 
 ## Layout
 
-28. On a wide screen `TransformEditor` MUST render one row of three labeled columns: **Original structure** (source tree and target key tree, where mapping happens), **Transform document** (the current `keys` document), and **Transform result** (the preview or the executor error).
-29. On a narrow screen the columns MAY stack in that order.
-30. Host controls such as a sample source editor MUST stay outside `TransformEditor`.
+28. `TransformEditor` MUST render two rows (ADR-0016). The top row MUST hold the source schema panel on the left and the mapping editor panel (target key tree) on the right. The bottom row MUST hold three labeled columns: **Source JSON** (the sample source), **Transform document** (the current `keys` document), and **Transform result** (the preview or the executor error).
+29. On a narrow screen the top panels MAY stack, source first, and the bottom columns MAY stack in that order.
+30. The Source JSON column MUST let the user edit the sample source. Valid JSON MUST be emitted as `update:sampleSource`. Invalid JSON MUST NOT be emitted, and the Transform result column MUST report it instead of a preview.
+31. Host controls other than the sample source MUST stay outside `TransformEditor`.
 
 ## Reserved
 
-31. React and Solid packages MUST remain unimplemented placeholders in this stage.
-32. `apps/docs` MUST stay private and MUST NOT be published.
+32. React and Solid packages MUST remain unimplemented placeholders in this stage.
+33. `apps/docs` MUST stay private and MUST NOT be published.

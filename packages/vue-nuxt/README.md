@@ -48,10 +48,12 @@ const targetSchema = ref<JSONSchema>({
 </template>
 ```
 
-宽屏下编辑器为同一行三栏，窄屏按同样顺序上下叠放：
+编辑器分上下两行，窄屏按同样顺序上下叠放：
 
-1. **Original structure（原结构）**：源字段树，以及按目标 schema 绘制的目标 key 树。拖放、挑选、scope 与 `effect` 都在这一栏完成。
-2. **Transform document（转换文档）**：当前层级 `keys` 文档。
-3. **Transform result（转换结果）**：执行预览，或带原因、字段、期望值的执行错误。
+- **上面一行**：左边源 schema（源字段树），右边映射编辑器（按目标 schema 绘制的目标 key 树）。拖放、挑选、scope 与 `effect` 都在这一行完成。
+- **下面一行三栏**：
+  1. **Source JSON（源 JSON）**：样例源，可直接编辑；合法 JSON 通过 `update:sampleSource` 发出（`v-model:sample-source`）。
+  2. **Transform document（转换文档）**：当前层级 `keys` 文档。
+  3. **Transform result（转换结果）**：执行预览，或带原因、字段、期望值的执行错误。
 
-映射保存在独立变换文档中。样例源等宿主控件放在编辑器之外。
+映射保存在独立变换文档中。样例源以外的宿主控件放在编辑器之外。
