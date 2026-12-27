@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import TransformEditor from "../src/components/TransformEditor.vue";
 
@@ -6,8 +6,14 @@ const sourceSchema = {
   type: "object" as const,
   properties: {
     username: { type: "string" as const, title: "Username" },
-    email: { type: "string" as const },
     age: { type: "integer" as const, title: "Age" },
+    addresses: {
+      type: "array" as const,
+      items: {
+        type: "object" as const,
+        properties: { street: { type: "string" as const } },
+      },
+    },
   },
 };
 
@@ -15,21 +21,148 @@ const targetSchema = {
   type: "object" as const,
   properties: {
     name: { type: "string" as const, title: "Full name" },
-    contactEmail: { type: "string" as const },
-    years: { type: "integer" as const, title: "Years" },
+    shipping: {
+      type: "array" as const,
+      items: {
+        type: "object" as const,
+        properties: { line1: { type: "string" as const } },
+      },
+    },
   },
 };
 
-describe("TransformEditor", () => {
-  it("renders source and target trees", async () => {
-    const wrapper = mount(TransformEditor, {
-      props: { sourceSchema, targetSchema },
-    });
+const flatSchema = {
+  type: "object" as const,
+  properties: { name: { type: "string" as const } },
+};
 
+async function pickOption(wrapper: ReturnType<typeof mount>, selector: string, label: string) {
+  await wrapper.find(`${selector} button`).trigger("click");
+  const option = wrapper
+    .findAll(`${selector} li[role='option']`)
+    .find((item) => item.text().startsWith(label));
+  if (!option) throw new Error(`No option ${label} in ${selector}`);
+  await option.trigger("click");
+  await flushPromises();
+}
+
+describe("TransformEditor", () => {
+  it("renders the source tree and target keys that follow the target schema", () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
     expect(wrapper.find("[data-jst-tree='source']").text()).toContain("username");
-    expect(wrapper.find("[data-jst-tree='target']").text()).toContain("name");
-    expect(wrapper.find("[data-jst-mapping-list]").exists()).toBe(true);
+    expect(wrapper.find("[data-jst-key='name']").exists()).toBe(true);
+    expect(wrapper.find("[data-jst-key='shipping.line1']").exists()).toBe(true);
     expect(wrapper.find("[data-jst-schema-editor]").exists()).toBe(false);
     expect(wrapper.find("[data-jst-theme='nuxt-ui']").exists()).toBe(true);
+  });
+
+  it("defaults the target schema to a clone of the source schema", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema } });
+    await flushPromises();
+    expect(wrapper.emitted("update:targetSchema")?.[0]?.[0]).toEqual(sourceSchema);
+    expect(wrapper.find("[data-jst-key='username']").exists()).toBe(true);
+  });
+
+  it("offers only compatible fields and writes the picked mapping", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").trigger("click");
+    const labels = wrapper
+      .findAll("[data-jst-key='name'] [data-jst-from-select] li[role='option']")
+      .map((item) => item.attributes("data-value"));
+    expect(labels).toEqual(["#/properties/username"]);
+    await wrapper
+      .find("[data-jst-key='name'] [data-jst-from-select] li[role='option']")
+      .trigger("click");
+    await flushPromises();
+    const emitted = wrapper.emitted("update:transform") ?? [];
+    expect(emitted[emitted.length - 1]?.[0]).toEqual({
+      kind: "transform",
+      version: 1,
+      keys: { name: { from: "#/properties/username" } },
+    });
+    expect(wrapper.find("[data-jst-key='name']").attributes("data-jst-mapped-from")).toBe(
+      "username",
+    );
+  });
+
+  it("picks scope and from inside an array", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await pickOption(wrapper, "[data-jst-key='shipping'] [data-jst-from-select]", "addresses");
+    await pickOption(wrapper, "[data-jst-key='shipping.line1'] [data-jst-from-select]", "street");
+    const document = JSON.parse(wrapper.find("[data-jst-document]").text());
+    expect(document.keys.shipping.keys.line1).toEqual({
+      scope: "#/properties/addresses/items",
+      from: "#/properties/street",
+    });
+  });
+
+  it("confirms before switching the target schema and clears mappings that no longer fit", async () => {
+    const asked: string[][] = [];
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        targetSchemaOptions: [
+          { id: "shipping", label: "Shipping", schema: targetSchema },
+          { id: "flat", label: "Flat", schema: flatSchema },
+        ],
+        transform: {
+          kind: "transform",
+          version: 1,
+          keys: {
+            name: { from: "#/properties/username" },
+            shipping: { from: "#/properties/addresses" },
+          },
+        },
+        confirmTargetSchemaChange: async (change) => {
+          asked.push(change.cleared.map((issue) => issue.path));
+          return true;
+        },
+      },
+    });
+    await pickOption(wrapper, "[data-jst-target-schema-select]", "Flat");
+    expect(asked).toEqual([["shipping"]]);
+    expect(wrapper.emitted("update:targetSchema")?.at(-1)?.[0]).toEqual(flatSchema);
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys).toEqual({
+      name: { from: "#/properties/username" },
+    });
+  });
+
+  it("shows the built-in confirmation dialog and keeps the schema on cancel", async () => {
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        targetSchemaOptions: [
+          { id: "shipping", label: "Shipping", schema: targetSchema },
+          { id: "flat", label: "Flat", schema: flatSchema },
+        ],
+      },
+    });
+    await pickOption(wrapper, "[data-jst-target-schema-select]", "Flat");
+    expect(wrapper.find("[data-jst-confirm-switch]").exists()).toBe(true);
+    await wrapper.find("[data-jst-confirm-cancel]").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-jst-confirm-switch]").exists()).toBe(false);
+    expect(wrapper.find("[data-jst-key='shipping']").exists()).toBe(true);
+  });
+
+  it("surfaces executor errors in the preview", async () => {
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        sampleSource: {},
+        transform: {
+          kind: "transform",
+          version: 1,
+          keys: { name: { from: "#/properties/username" } },
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find("[data-jst-error-reason]").text()).toBe("Missing source value");
+    expect(wrapper.find("[data-jst-error-field]").text()).toBe("#/properties/username");
+    expect(wrapper.find("[data-jst-error-expected]").text()).toBe("a value for target keys.name");
   });
 });

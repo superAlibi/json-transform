@@ -2,20 +2,34 @@
 import { type JSONSchema as EditorJSONSchema, JsonSchemaEditor } from "@jse-editor/vue-nuxt";
 import "@jse-editor/vue-nuxt/styles.css";
 import {
-  applyTransform,
   createEmptyTransformDocument,
+  defaultTargetSchema,
+  type FitResult,
   type JSONSchema,
   type TransformDocument,
+  type ValidateSourceHook,
 } from "@jse-transform/core";
 import {
+  type ConfirmTargetSchemaChange,
   createMappingInteraction,
+  createTargetSchemaSwitch,
+  createTransformEditor,
   createVueTransformStore,
   provideMappingInteraction,
+  provideTransformEditor,
   provideTransformStore,
+  type TargetSchemaChange,
+  type TargetSchemaOption,
+  useTransformPreview,
 } from "@jse-transform/vue";
-import { ref, watch } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import ConfirmSchemaDialog from "./ConfirmSchemaDialog.vue";
 import MappingList from "./MappingList.vue";
-import SchemaMappingTree from "./SchemaMappingTree.vue";
+import SourceFieldTree from "./SourceFieldTree.vue";
+import TargetKeyTree from "./TargetKeyTree.vue";
+import TargetSchemaSelect from "./TargetSchemaSelect.vue";
+import TransformPreview from "./TransformPreview.vue";
+import JstBadge from "./ui/JstBadge.vue";
 import JstButton from "./ui/JstButton.vue";
 import JstCard from "./ui/JstCard.vue";
 import "../styles/editor.css";
@@ -23,15 +37,27 @@ import "../styles/editor.css";
 const props = withDefaults(
   defineProps<{
     sourceSchema?: JSONSchema;
+    /** Current target schema. Defaults to a clone of the source schema. Bind with `v-model:target-schema`. */
     targetSchema?: JSONSchema;
+    /** Target schemas the dropdown offers. The source clone is added unless `includeSourceClone` is false. */
+    targetSchemaOptions?: TargetSchemaOption[];
+    includeSourceClone?: boolean;
     transform?: TransformDocument;
     sampleSource?: unknown;
+    /** Optional source JSON validation. When passed it must return a result, which may be a Promise. */
+    validateSource?: ValidateSourceHook;
+    /** Confirmation before a target schema switch. Defaults to the built-in dialog. */
+    confirmTargetSchemaChange?: ConfirmTargetSchemaChange;
   }>(),
   {
     sourceSchema: () => ({ type: "object", properties: {} }),
-    targetSchema: () => ({ type: "object", properties: {} }),
+    targetSchema: undefined,
+    targetSchemaOptions: () => [],
+    includeSourceClone: true,
     transform: undefined,
     sampleSource: undefined,
+    validateSource: undefined,
+    confirmTargetSchemaChange: undefined,
   },
 );
 
@@ -39,62 +65,103 @@ const emit = defineEmits<{
   "update:sourceSchema": [schema: JSONSchema];
   "update:targetSchema": [schema: JSONSchema];
   "update:transform": [document: TransformDocument];
+  targetSchemaChange: [
+    change: { schema: JSONSchema; optionId: string; cleared: FitResult["cleared"] },
+  ];
 }>();
 
-const store = createVueTransformStore(props.transform ?? createEmptyTransformDocument());
-provideTransformStore(store);
-const interaction = provideMappingInteraction(
-  createMappingInteraction(store, {
-    getSchemas: () => ({
-      sourceSchema: props.sourceSchema,
-      targetSchema: props.targetSchema,
-    }),
+const sourceSchema = shallowRef<JSONSchema>(props.sourceSchema);
+const targetSchema = shallowRef<JSONSchema>(
+  props.targetSchema ?? defaultTargetSchema(props.sourceSchema),
+);
+
+watch(
+  () => props.sourceSchema,
+  (next) => {
+    sourceSchema.value = next;
+  },
+);
+watch(
+  () => props.targetSchema,
+  (next) => {
+    if (next) targetSchema.value = next;
+  },
+);
+
+onMounted(() => {
+  if (!props.targetSchema) emit("update:targetSchema", targetSchema.value);
+});
+
+const store = provideTransformStore(
+  createVueTransformStore(props.transform ?? createEmptyTransformDocument()),
+);
+const editor = provideTransformEditor(
+  createTransformEditor({
+    store,
+    sourceSchema: () => sourceSchema.value,
+    targetSchema: () => targetSchema.value,
   }),
 );
+provideMappingInteraction(createMappingInteraction(editor));
 
 watch(
   () => props.transform,
   (next) => {
-    if (!next) return;
-    if (JSON.stringify(next) !== JSON.stringify(store.getSnapshot())) {
+    if (next && JSON.stringify(next) !== JSON.stringify(store.getSnapshot())) {
       store.replaceDocument(next);
     }
   },
 );
+store.subscribe((document) => emit("update:transform", document));
 
-store.subscribe((document) => {
-  emit("update:transform", document);
+const dialogChange = ref<TargetSchemaChange | null>(null);
+let resolveDialog: ((ok: boolean) => void) | null = null;
+
+const dialogConfirm: ConfirmTargetSchemaChange = (change) =>
+  new Promise<boolean>((resolve) => {
+    dialogChange.value = change;
+    resolveDialog = resolve;
+  });
+
+function answerDialog(ok: boolean) {
+  dialogChange.value = null;
+  resolveDialog?.(ok);
+  resolveDialog = null;
+}
+
+const switcher = createTargetSchemaSwitch({
+  store,
+  sourceSchema: () => sourceSchema.value,
+  targetSchema: () => targetSchema.value,
+  options: () => props.targetSchemaOptions,
+  includeSourceClone: () => props.includeSourceClone,
+  confirm: () => props.confirmTargetSchemaChange ?? dialogConfirm,
+  onChange(schema, result, option) {
+    targetSchema.value = schema;
+    emit("update:targetSchema", schema);
+    emit("targetSchemaChange", { schema, optionId: option.id, cleared: result.cleared });
+  },
+});
+
+const preview = useTransformPreview({
+  source: () => props.sampleSource,
+  document: () => store.document.value,
+  sourceSchema: () => sourceSchema.value,
+  targetSchema: () => targetSchema.value,
+  validateSource: () => props.validateSource,
 });
 
 const editing = ref<"source" | "target" | null>(null);
-
-const preview = ref<string | null>(null);
-
-watch(
-  () => [props.sampleSource, store.document.value, props.sourceSchema, props.targetSchema] as const,
-  async () => {
-    if (props.sampleSource === undefined) {
-      preview.value = null;
-      return;
-    }
-    try {
-      const result = await applyTransform(props.sampleSource, store.document.value, {
-        sourceSchema: props.sourceSchema,
-        targetSchema: props.targetSchema,
-      });
-      preview.value = JSON.stringify(result, null, 2);
-    } catch (error) {
-      preview.value = error instanceof Error ? error.message : String(error);
-    }
-  },
-  { immediate: true, deep: true },
-);
+const documentMode = computed(() => (store.document.value.keys ? "keys" : "copy"));
+const mappedCount = computed(() => Object.keys(store.document.value.keys ?? {}).length);
 
 function onSourceSchema(schema: EditorJSONSchema) {
+  sourceSchema.value = schema as JSONSchema;
   emit("update:sourceSchema", schema as JSONSchema);
 }
 
 function onTargetSchema(schema: EditorJSONSchema) {
+  targetSchema.value = schema as JSONSchema;
   emit("update:targetSchema", schema as JSONSchema);
 }
 </script>
@@ -104,27 +171,35 @@ function onTargetSchema(schema: EditorJSONSchema) {
     <header class="jst-header">
       <div>
         <p class="jst-kicker">JSON Transform</p>
-        <h1>Map source fields onto a target schema</h1>
+        <h1>Map source fields onto target keys</h1>
         <p>
-          Drag a source field onto a target field, or pick a source on the target row. Schema editing
-          opens separately.
+          Drag a source field onto a target key, or pick it on the key. Inside an array, choose the
+          scope first; only compatible fields are offered.
         </p>
+      </div>
+      <div class="jst-header-actions">
+        <JstBadge data-jst-document-mode-badge :data-variant="documentMode === 'copy' ? 'neutral' : undefined">
+          {{ documentMode === "copy" ? "No keys: direct copy" : `Keys: ${mappedCount} top-level` }}
+        </JstBadge>
+        <JstButton data-jst-auto-map @click="editor.autoMap()">Auto-map same names</JstButton>
+        <JstButton v-if="documentMode === 'copy'" data-jst-declare-keys @click="editor.declareKeys()">
+          Declare keys
+        </JstButton>
+        <JstButton v-else data-jst-reset-copy @click="editor.resetToCopy()">
+          Reset to direct copy
+        </JstButton>
       </div>
     </header>
 
-    <p
-      v-if="interaction.state.lastRejection"
-      class="jst-mapping-error"
-      data-jst-mapping-error
-      role="alert"
-    >
-      {{ interaction.state.lastRejection }}
+    <p v-if="editor.lastRejection.value" class="jst-mapping-error" data-jst-mapping-error role="alert">
+      <span>{{ editor.lastRejection.value }}</span>
+      <JstButton variant="ghost" @click="editor.dismissRejection()">Dismiss</JstButton>
     </p>
 
     <div class="jst-boards">
       <JstCard class="jst-panel" data-jst-panel="source">
         <div class="jst-panel-head">
-          <h2>Source schema</h2>
+          <h2>Source fields</h2>
           <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
             {{ editing === "source" ? "Done editing" : "Edit source schema" }}
           </JstButton>
@@ -137,21 +212,19 @@ function onTargetSchema(schema: EditorJSONSchema) {
               @update:schema="onSourceSchema"
             />
           </div>
-          <SchemaMappingTree
-            v-else
-            :schema="sourceSchema"
-            side="source"
-            :source-schema="sourceSchema"
-          />
+          <SourceFieldTree v-else />
         </div>
       </JstCard>
 
       <JstCard class="jst-panel" data-jst-panel="target">
         <div class="jst-panel-head">
-          <h2>Target schema</h2>
-          <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
-            {{ editing === "target" ? "Done editing" : "Edit target schema" }}
-          </JstButton>
+          <h2>Target keys</h2>
+          <div class="jst-panel-actions">
+            <TargetSchemaSelect :switcher="switcher" />
+            <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
+              {{ editing === "target" ? "Done editing" : "Edit target schema" }}
+            </JstButton>
+          </div>
         </div>
         <div class="jst-panel-body">
           <div v-if="editing === 'target'" class="jst-schema-editor" data-jst-schema-editor="target">
@@ -161,23 +234,16 @@ function onTargetSchema(schema: EditorJSONSchema) {
               @update:schema="onTargetSchema"
             />
           </div>
-          <SchemaMappingTree
-            v-else
-            :schema="targetSchema"
-            side="target"
-            :source-schema="sourceSchema"
-          />
+          <TargetKeyTree v-else />
         </div>
       </JstCard>
     </div>
 
-    <MappingList :source-schema="sourceSchema" :target-schema="targetSchema" />
+    <div class="jst-outputs">
+      <MappingList />
+      <TransformPreview :state="preview" />
+    </div>
 
-    <JstCard v-if="preview" class="jst-preview" data-jst-preview>
-      <div class="jst-preview-head">
-        <h2>Apply preview</h2>
-      </div>
-      <pre>{{ preview }}</pre>
-    </JstCard>
+    <ConfirmSchemaDialog :change="dialogChange" @answer="answerDialog" />
   </div>
 </template>

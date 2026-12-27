@@ -143,8 +143,8 @@ export function createEmptyTransformDocument(): TransformDocument {
 
 function cloneNode(node: TransformNode): TransformNode {
   const next: TransformNode = {};
-  if (node.from !== undefined) next.from = node.from;
   if (node.scope !== undefined) next.scope = node.scope;
+  if (node.from !== undefined) next.from = node.from;
   if (node.keys) {
     next.keys = {};
     for (const [name, child] of Object.entries(node.keys)) {

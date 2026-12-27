@@ -1,27 +1,53 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), and [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), and [ADR-0012](../adr/0012-vue-mapping-editor.md).
 
 ## Packages
 
-1. `@jse-transform/vue` MUST expose the transform store and MUST NOT ship a UI kit or depend on Nuxt UI.
-2. `@jse-transform/vue-nuxt` MUST export `TransformEditor` as the Nuxt UI renderer set and default theme.
-2a. `TransformEditor` MUST work in a plain Vue host and MUST NOT require a Nuxt application.
-2b. `@jse-transform/core` MUST NOT depend on Nuxt UI.
+1. `@jse-transform/core` MUST export the framework-free editing model (target key tree, scope list, field options, document edits, fit pass). It MUST NOT depend on Vue or Nuxt UI.
+2. `@jse-transform/vue` MUST expose the transform store, the editor controller, drag/pick interaction, the target schema switch, and the preview runner. It MUST NOT ship a UI kit or depend on Nuxt UI.
+3. `@jse-transform/vue-nuxt` MUST export `TransformEditor` as the Nuxt UI renderer set and default theme. It MUST work in a plain Vue host and MUST NOT require a Nuxt application.
 
 ## Mapping canvas
 
-3. `TransformEditor` MUST render a source schema tree and a target schema tree drawn by this package.
-4. Mapping trees MUST NOT use `@jse-editor` property rows as drag-and-drop targets.
-5. This stage MUST NOT implement Vue drag or pick writing of the hierarchical `keys` document. That editor work stays a later change, after the executor.
-6. The Vue store MUST hold the current `TransformDocument` keys shape.
+4. `TransformEditor` MUST render a source schema tree and a target key tree drawn by this package. The target key tree MUST follow the current target schema hierarchy.
+5. Mapping trees MUST NOT use `@jse-editor` property rows as drag-and-drop targets.
+6. The user MUST be able to map a target key by dragging a source field onto it or by picking a source field from the key's picker. The user MUST NOT type pointers.
+7. A target key inside an array iteration domain MUST offer the opened scope list of ADR-0012 decision 2. The stored `scope` MUST be one pointer and MUST NOT contain an index.
+8. A scope that cannot execute the selected source read MUST NOT be selectable. An opened ancestor object that can execute the read MUST be selectable.
+9. Source fields MUST be offered only when their type is compatible with the target key after its `effect` conversions. A rejected drop MUST show the reason.
+10. A source field inside a source array MUST NOT be mapped onto a target key without an opened target array ancestor.
+11. A target array node MUST pick its source array with `from`. Without `keys` it copies the source array; with `keys` it rebuilds items from those keys only. Item keys MUST stay unavailable until the array node has a source array.
+12. A document without `keys` MUST be shown as a direct copy. Declaring keys MUST be explicit, either by mapping a key or by a declare action.
+
+## Effects
+
+13. `effect` MUST be an ordered list. The user MUST be able to add items and reorder them by drag.
+14. Params MUST be either `scope` + `from` picked from the editor lists, or an atomic constant.
+15. `filter` MUST be offered only on target array nodes. It MUST NOT be offered on an atomic key inside an iteration.
+16. `group` key values MUST be offered as choices when the key field is an enum or `oneOf` with `const`, and typed by hand for a plain string. These values are not stored in the document.
+17. The editor MUST NOT offer a way to hand a comparison result to a later `filter`.
+
+## Target schema
+
+18. A target schema MUST always exist. When the host passes none, the editor MUST use a clone of the source schema.
+19. The editor MUST offer a dropdown of target schemas provided by the host, plus the source clone.
+20. Before a switch, the editor MUST call the confirmation hook with the mappings that would be cleared. The default hook MUST be a simple in-page confirmation dialog. A rejected confirmation MUST keep the current schema and document.
+21. After a confirmed switch, mappings that do not fit the new structure MUST be cleared, and the change MUST be emitted as `update:targetSchema`.
+
+## Preview and validation
+
+22. The preview MUST run the core executor on the sample source with the current source and target schemas.
+23. `validateSource` MUST be an optional prop. When it is omitted, the preview MUST still run. When it is passed, its result MAY be a Promise, and a failed result MUST stop the preview with the hook's issues.
+24. Executor errors MUST be shown with the reason, the field, and the expected value.
+25. The editor MUST accept one source schema and one sample source only.
 
 ## Schema structure editing
 
-7. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
-8. Closing the structure editor MUST return to the mapping trees.
+26. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
+27. Closing the structure editor MUST return to the mapping trees.
 
 ## Reserved
 
-9. React and Solid packages MUST remain unimplemented placeholders in this stage.
-10. `apps/docs` MUST stay private and MUST NOT be published.
+28. React and Solid packages MUST remain unimplemented placeholders in this stage.
+29. `apps/docs` MUST stay private and MUST NOT be published.

@@ -4,33 +4,54 @@ import "./styles/nuxtui.css";
 export type {
   ApplyTransformOptions,
   DocumentValidation,
+  EffectItem,
+  EffectParam,
   JSONSchema,
-  SchemaPath,
-  SchemaTreeNode,
+  KeyPath,
   TransformDocument,
   TransformNode,
+  ValidateSourceHook,
 } from "@jse-transform/core";
 export {
   applyTransform,
-  buildSchemaTree,
   createEmptyTransformDocument,
-  formatPath,
+  defaultTargetSchema,
   validateDocument,
 } from "@jse-transform/core";
-export type { MappingInteraction, VueTransformStore } from "@jse-transform/vue";
+export type {
+  ConfirmTargetSchemaChange,
+  MappingInteraction,
+  TargetSchemaChange,
+  TargetSchemaOption,
+  TransformEditor as TransformEditorController,
+  VueTransformStore,
+} from "@jse-transform/vue";
 export {
   createMappingInteraction,
+  createTargetSchemaSwitch,
+  createTransformEditor,
   createVueTransformStore,
   provideMappingInteraction,
+  provideTransformEditor,
   provideTransformStore,
   useMappingInteraction,
+  useTransformEditor,
   useTransformStore,
 } from "@jse-transform/vue";
 
+export { default as ConfirmSchemaDialog } from "./components/ConfirmSchemaDialog.vue";
+export { default as EffectList } from "./components/EffectList.vue";
 export { default as MappingList } from "./components/MappingList.vue";
-export { default as SchemaMappingTree } from "./components/SchemaMappingTree.vue";
+export { default as SourceFieldTree } from "./components/SourceFieldTree.vue";
+export { default as TargetKeyTree } from "./components/TargetKeyTree.vue";
+export { default as TargetSchemaSelect } from "./components/TargetSchemaSelect.vue";
 export { default as TransformEditor } from "./components/TransformEditor.vue";
+export { default as TransformPreview } from "./components/TransformPreview.vue";
 export { default as JstBadge } from "./components/ui/JstBadge.vue";
 export { default as JstButton } from "./components/ui/JstButton.vue";
 export { default as JstCard } from "./components/ui/JstCard.vue";
+export { default as JstDialog } from "./components/ui/JstDialog.vue";
+export { default as JstInput } from "./components/ui/JstInput.vue";
 export { default as JstSelect } from "./components/ui/JstSelect.vue";
+export { default as JstSelectMenu } from "./components/ui/JstSelectMenu.vue";
+export type { JstSelectMenuOption } from "./components/ui/types.ts";
