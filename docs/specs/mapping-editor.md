@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), and [ADR-0012](../adr/0012-vue-mapping-editor.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0013](../adr/0013-three-column-mapping-editor.md), and [ADR-0014](../adr/0014-root-from-list-without-type-match.md).
 
 ## Packages
 
@@ -15,7 +15,7 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 6. The user MUST be able to map a target key by dragging a source field onto it or by picking a source field from the key's picker. The user MUST NOT type pointers.
 7. A target key inside an array iteration domain MUST offer the opened scope list of ADR-0012 decision 2. The stored `scope` MUST be one pointer and MUST NOT contain an index.
 8. A scope that cannot execute the selected source read MUST NOT be selectable. An opened ancestor object that can execute the read MUST be selectable.
-9. Source fields MUST be offered only when their type is compatible with the target key after its `effect` conversions. A rejected drop MUST show the reason.
+9. Inside an array iteration, source fields MUST be offered only when their type is compatible with the target key after its `effect` conversions. Outside an iteration, the `from` list MUST offer every source field reached from the root through object properties (deep fields and deep objects included, never through an array) without a type filter, and a type mismatch MUST NOT reject the mapping (ADR-0014). A target array node, or a dynamic node with `group`, MUST still read a source array. A rejected drop MUST show the reason.
 10. A source field inside a source array MUST NOT be mapped onto a target key without an opened target array ancestor.
 11. A target array node MUST pick its source array with `from`. Without `keys` it copies the source array; with `keys` it rebuilds items from those keys only. Item keys MUST stay unavailable until the array node has a source array.
 12. A document without `keys` MUST be shown as a direct copy. Declaring keys MUST be explicit, either by mapping a key or by a declare action.
@@ -47,7 +47,13 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 26. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
 27. Closing the structure editor MUST return to the mapping trees.
 
+## Layout
+
+28. On a wide screen `TransformEditor` MUST render one row of three labeled columns: **Original structure** (source tree and target key tree, where mapping happens), **Transform document** (the current `keys` document), and **Transform result** (the preview or the executor error).
+29. On a narrow screen the columns MAY stack in that order.
+30. Host controls such as a sample source editor MUST stay outside `TransformEditor`.
+
 ## Reserved
 
-28. React and Solid packages MUST remain unimplemented placeholders in this stage.
-29. `apps/docs` MUST stay private and MUST NOT be published.
+31. React and Solid packages MUST remain unimplemented placeholders in this stage.
+32. `apps/docs` MUST stay private and MUST NOT be published.

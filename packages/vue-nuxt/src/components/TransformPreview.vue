@@ -25,7 +25,7 @@ const validationLabel = computed(() => {
 <template>
   <JstCard class="jst-preview" data-jst-preview :data-jst-preview-status="state.status">
     <div class="jst-preview-head">
-      <h2>Result preview</h2>
+      <h3>Preview</h3>
       <JstBadge
         data-jst-validation
         :data-variant="state.validation === 'failed' || state.validation === 'invalid-result' ? 'danger' : 'neutral'"

@@ -198,7 +198,11 @@ function onFrom(pointer: string) {
           :options="fromOptions"
           :disabled="Boolean(blocked)"
           :placeholder="fromPlaceholder"
-          empty-text="No compatible source field under this scope"
+          :empty-text="
+            context.iterating
+              ? 'No compatible source field under this scope'
+              : 'No source field reachable from the root'
+          "
           @update:model-value="onFrom"
         />
         <JstButton

@@ -11,6 +11,7 @@ import {
   groupKeyChoices,
   keyContext,
   planSourceMapping,
+  rootFieldOptions,
   sourceFieldsUnderScope,
   writeNodeAt,
 } from "../src/editor.ts";
@@ -220,6 +221,33 @@ describe("source field options", () => {
     ]);
   });
 
+  it("offers every root object path without a type filter, never through an array", () => {
+    const fields = rootFieldOptions(sourceSchema, { type: "string" }, undefined);
+    expect(fields.map((field) => field.pointer)).toEqual([
+      "#/properties/username",
+      "#/properties/age",
+      "#/properties/address",
+      "#/properties/address/properties/city",
+      "#/properties/addresses",
+      "#/properties/orders",
+      "#/properties/warehouse",
+      "#/properties/warehouse/properties/bins",
+    ]);
+    expect(fields.every((field) => !field.pointer.includes("/items"))).toBe(true);
+  });
+
+  it("keeps the source array rule for a root target array", () => {
+    const shipping = (targetSchema as { properties: Record<string, JSONSchema> }).properties
+      .shipping as JSONSchema;
+    expect(
+      rootFieldOptions(sourceSchema, shipping, undefined).map((field) => field.pointer),
+    ).toEqual([
+      "#/properties/addresses",
+      "#/properties/orders",
+      "#/properties/warehouse/properties/bins",
+    ]);
+  });
+
   it("offers only type-compatible fields", () => {
     const years = { type: "number" } as JSONSchema;
     const fields = compatibleFieldOptions(sourceSchema, years, undefined);
@@ -245,10 +273,51 @@ describe("planning a mapping", () => {
     expect(plan).toEqual({ ok: true, node: { from: "#/properties/username" } });
   });
 
-  it("rejects incompatible types", () => {
-    const plan = planSourceMapping(sourceSchema, targetSchema, empty, ["name"], "#/properties/age");
+  it("accepts a type mismatch outside an iteration", () => {
+    expect(
+      planSourceMapping(sourceSchema, targetSchema, empty, ["name"], "#/properties/age"),
+    ).toEqual({ ok: true, node: { from: "#/properties/age" } });
+    expect(
+      planSourceMapping(sourceSchema, targetSchema, empty, ["name"], "#/properties/address"),
+    ).toEqual({ ok: true, node: { from: "#/properties/address" } });
+  });
+
+  it("still needs a source array on a target array node", () => {
+    const plan = planSourceMapping(
+      sourceSchema,
+      targetSchema,
+      empty,
+      ["shipping"],
+      "#/properties/username",
+    );
     expect(plan.ok).toBe(false);
     if (!plan.ok) expect(plan.reason).toContain("source and target types do not match");
+  });
+
+  it("rejects incompatible types inside an iteration", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: { shipments: { from: "#/properties/orders", keys: {} } },
+    };
+    const plan = planSourceMapping(
+      sourceSchema,
+      targetSchema,
+      document,
+      ["shipments", "city"],
+      "#/properties/orders/items/properties/address",
+    );
+    expect(plan.ok).toBe(false);
+    if (!plan.ok) expect(plan.reason).toContain("source and target types do not match");
+  });
+
+  it("keeps a root type mismatch through the fit pass", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: { name: { from: "#/properties/age" } },
+    };
+    const fit = fitTransformDocument(sourceSchema, targetSchema, document);
+    expect(fit.cleared).toEqual([]);
+    expect(fit.document.keys).toEqual({ name: { from: "#/properties/age" } });
   });
 
   it("rejects an array item field without a target array ancestor", () => {
@@ -374,8 +443,11 @@ describe("fit pass after a target schema switch", () => {
       },
     };
     const result = fitTransformDocument(sourceSchema, next, document);
-    expect(result.document.keys).toEqual({ name: { from: "#/properties/username" } });
-    expect(result.cleared.map((issue) => issue.path).sort()).toEqual(["shipping", "years"]);
+    expect(result.document.keys).toEqual({
+      name: { from: "#/properties/username" },
+      years: { from: "#/properties/age" },
+    });
+    expect(result.cleared.map((issue) => issue.path)).toEqual(["shipping"]);
   });
 });
 

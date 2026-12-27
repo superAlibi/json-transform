@@ -17,6 +17,7 @@ import {
   nodeAt,
   type PlanResult,
   planSourceMapping,
+  rootFieldOptions,
   type SourceFieldNode,
   type SourceFieldOption,
   setArrayMode,
@@ -139,13 +140,10 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
     fieldOptions(keyPath, scope) {
       const ctx = context(keyPath);
       if (ctx.blocked || !ctx.targetSchema) return [];
-      if (ctx.iterating && !scope) return [];
-      return compatibleFieldOptions(
-        options.sourceSchema(),
-        ctx.targetSchema,
-        nodeAt(document.value, keyPath)?.effect,
-        ctx.iterating ? scope : undefined,
-      );
+      const effect = nodeAt(document.value, keyPath)?.effect;
+      if (!ctx.iterating) return rootFieldOptions(options.sourceSchema(), ctx.targetSchema, effect);
+      if (!scope) return [];
+      return compatibleFieldOptions(options.sourceSchema(), ctx.targetSchema, effect, scope);
     },
     plan,
     map(keyPath, pointer, preferredScope) {

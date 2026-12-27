@@ -173,8 +173,9 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <p class="jst-kicker">JSON Transform</p>
         <h1>Map source fields onto target keys</h1>
         <p>
-          Drag a source field onto a target key, or pick it on the key. Inside an array, choose the
-          scope first; only compatible fields are offered.
+          Drag a source field onto a target key, or pick it on the key. Outside an array any field
+          reached through objects is offered; inside an array, choose the scope first and only
+          compatible fields are offered.
         </p>
       </div>
       <div class="jst-header-actions">
@@ -196,52 +197,80 @@ function onTargetSchema(schema: EditorJSONSchema) {
       <JstButton variant="ghost" @click="editor.dismissRejection()">Dismiss</JstButton>
     </p>
 
-    <div class="jst-boards">
-      <JstCard class="jst-panel" data-jst-panel="source">
-        <div class="jst-panel-head">
-          <h2>Source fields</h2>
-          <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
-            {{ editing === "source" ? "Done editing" : "Edit source schema" }}
-          </JstButton>
-        </div>
-        <div class="jst-panel-body">
-          <div v-if="editing === 'source'" class="jst-schema-editor" data-jst-schema-editor="source">
-            <JsonSchemaEditor
-              :schema="sourceSchema"
-              :show-json-editor="false"
-              @update:schema="onSourceSchema"
-            />
+    <div class="jst-columns">
+      <section class="jst-column" data-jst-column="structure">
+        <header class="jst-column-head">
+          <span class="jst-column-index">1</span>
+          <div>
+            <h2>Original structure</h2>
+            <p>Source fields and the target keys you map them onto.</p>
           </div>
-          <SourceFieldTree v-else />
-        </div>
-      </JstCard>
+        </header>
+        <div class="jst-structure">
+          <JstCard class="jst-panel" data-jst-panel="source">
+            <div class="jst-panel-head">
+              <h3>Source fields</h3>
+              <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
+                {{ editing === "source" ? "Done editing" : "Edit source schema" }}
+              </JstButton>
+            </div>
+            <div class="jst-panel-body">
+              <div v-if="editing === 'source'" class="jst-schema-editor" data-jst-schema-editor="source">
+                <JsonSchemaEditor
+                  :schema="sourceSchema"
+                  :show-json-editor="false"
+                  @update:schema="onSourceSchema"
+                />
+              </div>
+              <SourceFieldTree v-else />
+            </div>
+          </JstCard>
 
-      <JstCard class="jst-panel" data-jst-panel="target">
-        <div class="jst-panel-head">
-          <h2>Target keys</h2>
-          <div class="jst-panel-actions">
-            <TargetSchemaSelect :switcher="switcher" />
-            <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
-              {{ editing === "target" ? "Done editing" : "Edit target schema" }}
-            </JstButton>
-          </div>
+          <JstCard class="jst-panel" data-jst-panel="target">
+            <div class="jst-panel-head">
+              <h3>Target keys</h3>
+              <div class="jst-panel-actions">
+                <TargetSchemaSelect :switcher="switcher" />
+                <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
+                  {{ editing === "target" ? "Done editing" : "Edit target schema" }}
+                </JstButton>
+              </div>
+            </div>
+            <div class="jst-panel-body">
+              <div v-if="editing === 'target'" class="jst-schema-editor" data-jst-schema-editor="target">
+                <JsonSchemaEditor
+                  :schema="targetSchema"
+                  :show-json-editor="false"
+                  @update:schema="onTargetSchema"
+                />
+              </div>
+              <TargetKeyTree v-else />
+            </div>
+          </JstCard>
         </div>
-        <div class="jst-panel-body">
-          <div v-if="editing === 'target'" class="jst-schema-editor" data-jst-schema-editor="target">
-            <JsonSchemaEditor
-              :schema="targetSchema"
-              :show-json-editor="false"
-              @update:schema="onTargetSchema"
-            />
-          </div>
-          <TargetKeyTree v-else />
-        </div>
-      </JstCard>
-    </div>
+      </section>
 
-    <div class="jst-outputs">
-      <MappingList />
-      <TransformPreview :state="preview" />
+      <section class="jst-column" data-jst-column="document">
+        <header class="jst-column-head">
+          <span class="jst-column-index">2</span>
+          <div>
+            <h2>Transform document</h2>
+            <p>The <code>keys</code> document for the current target schema.</p>
+          </div>
+        </header>
+        <MappingList />
+      </section>
+
+      <section class="jst-column" data-jst-column="result">
+        <header class="jst-column-head">
+          <span class="jst-column-index">3</span>
+          <div>
+            <h2>Transform result</h2>
+            <p>The executor output for the sample source, or its error.</p>
+          </div>
+        </header>
+        <TransformPreview :state="preview" />
+      </section>
     </div>
 
     <ConfirmSchemaDialog :change="dialogChange" @answer="answerDialog" />

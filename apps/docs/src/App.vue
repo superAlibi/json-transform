@@ -16,7 +16,17 @@ const sourceSchema = ref<JSONSchema>({
     address: {
       type: "object",
       title: "Home address",
-      properties: { city: { type: "string", title: "City" } },
+      properties: {
+        city: { type: "string", title: "City" },
+        geo: {
+          type: "object",
+          title: "Coordinates",
+          properties: {
+            lat: { type: "number", title: "Latitude" },
+            lng: { type: "number", title: "Longitude" },
+          },
+        },
+      },
     },
     addresses: {
       type: "array",
@@ -126,7 +136,7 @@ const sampleText = ref(
       username: "Ada Lovelace",
       email: "ada@example.com",
       age: 36,
-      address: { city: "London" },
+      address: { city: "London", geo: { lat: 51.5074, lng: -0.1278 } },
       addresses: [
         { street: "12 St James Square", city: "London", label: "home" },
         { street: "1 Main Street", city: "Bath", label: "work" },
@@ -188,7 +198,11 @@ function onTargetSchemaChange(change: { optionId: string; cleared: { path: strin
       :validate-source="validateSource"
       @target-schema-change="onTargetSchemaChange"
     />
-    <section class="demo-host">
+    <section class="demo-host" aria-label="Host controls">
+      <p class="demo-host-note">
+        Host controls below sit outside <code>TransformEditor</code>: they feed the sample source and
+        options into the three columns above.
+      </p>
       <div class="demo-host-col">
         <h2>Sample source (host)</h2>
         <textarea v-model="sampleText" spellcheck="false" data-demo-sample />

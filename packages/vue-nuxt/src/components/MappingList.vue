@@ -13,7 +13,7 @@ const mode = computed(() => (editor.document.value.keys ? "keys" : "copy"));
 <template>
   <JstCard class="jst-mappings" data-jst-mapping-list :data-jst-document-mode="mode">
     <div class="jst-mappings-head">
-      <h2>Transform document</h2>
+      <h3>{{ mode === "keys" ? "Keys document" : "Direct copy document" }}</h3>
       <JstButton v-if="issues.length" variant="ghost" data-jst-clear-stale @click="editor.clearStale()">
         Clear {{ issues.length }} stale {{ issues.length === 1 ? "mapping" : "mappings" }}
       </JstButton>
