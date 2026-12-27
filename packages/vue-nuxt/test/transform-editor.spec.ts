@@ -127,6 +127,28 @@ describe("TransformEditor", () => {
       name: { from: "#/properties/profile/properties/geo/properties/lat" },
     });
     expect(wrapper.find("[data-jst-mapping-error]").exists()).toBe(false);
+    expect(wrapper.find("[data-jst-key-item='name'] [data-jst-type-hint]").text()).toContain(
+      "target expects string, source gives number",
+    );
+  });
+
+  it("hints an effect conversion for a root type mismatch and clears it once added", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await pickOption(wrapper, "[data-jst-key='name'] [data-jst-from-select]", "age");
+    const hint = wrapper.find("[data-jst-key-item='name'] [data-jst-type-hint]");
+    expect(hint.text()).toContain("Add an effect conversion");
+    expect(
+      hint
+        .findAll("[data-jst-add-conversion]")
+        .map((button) => button.attributes("data-jst-add-conversion")),
+    ).toEqual(["numberToString"]);
+    await hint.find("[data-jst-add-conversion='numberToString']").trigger("click");
+    await flushPromises();
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys.name).toEqual({
+      from: "#/properties/age",
+      effect: [{ name: "numberToString", params: [] }],
+    });
+    expect(wrapper.find("[data-jst-key-item='name'] [data-jst-type-hint]").exists()).toBe(false);
   });
 
   it("picks scope and from inside an array", async () => {

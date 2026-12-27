@@ -22,9 +22,12 @@ import {
   type SourceFieldOption,
   setArrayMode,
   sourcePointerOf,
+  sourceSchemaAt,
   type TargetKeyNode,
   type TransformDocument,
   type TransformNode,
+  type TypeMismatchHint,
+  typeMismatchHint,
   updateEffect,
   writeNodeAt,
 } from "@jse-transform/core";
@@ -75,6 +78,8 @@ export interface TransformEditor {
   /** Absolute source pointer the key reads, if mapped. */
   mappedPointer(keyPath: KeyPath): string | undefined;
   fieldOptions(keyPath: KeyPath, scope?: string): SourceFieldOption[];
+  /** Type mismatch of a mapped key outside an iteration, with the conversions that would fix it. */
+  typeMismatch(keyPath: KeyPath): TypeMismatchHint | undefined;
   plan(keyPath: KeyPath, pointer: string, preferredScope?: string): PlanResult;
   map(keyPath: KeyPath, pointer: string, preferredScope?: string): boolean;
   clear(keyPath: KeyPath): void;
@@ -144,6 +149,15 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
       if (!ctx.iterating) return rootFieldOptions(options.sourceSchema(), ctx.targetSchema, effect);
       if (!scope) return [];
       return compatibleFieldOptions(options.sourceSchema(), ctx.targetSchema, effect, scope);
+    },
+    typeMismatch(keyPath) {
+      const ctx = context(keyPath);
+      const node = nodeAt(document.value, keyPath);
+      if (ctx.blocked || ctx.iterating || !ctx.targetSchema || !node || node.keys) return undefined;
+      if (node.from === undefined) return undefined;
+      const sourceNode = sourceSchemaAt(options.sourceSchema(), node.from);
+      if (!sourceNode) return undefined;
+      return typeMismatchHint(sourceNode, ctx.targetSchema, node.effect);
     },
     plan,
     map(keyPath, pointer, preferredScope) {

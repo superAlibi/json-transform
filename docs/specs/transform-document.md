@@ -1,6 +1,6 @@
 # Spec: Transform document and executor
 
-RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0010](../adr/0010-executor-schemas-and-missing-values.md), and [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md).
+RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0010](../adr/0010-executor-schemas-and-missing-values.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), and [ADR-0015](../adr/0015-type-check-after-effect-conversion.md).
 
 ## Document
 
@@ -35,7 +35,7 @@ RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-d
 20. Ordinary mapping MUST accept only compatible types: `string` with `string`, `number` with `number`, `integer` with `integer` or `number`, `boolean` with `boolean`, `object` with `object`, and `array` with `array`. `number` onto `integer` MUST fail. There MUST be no implicit coercion.
 21. `effect` MUST be a list of `{ name, params }` run in order. Allowed names are `filter`, `group`, `upperCase`, `lowerCase`, `numberToString`, `parseNumber`, `eq`, `neq`, `gt`, `gte`, `lt`, and `lte`. Any other name MUST fail.
 22. An effect param MUST be an atomic constant (`string`, `number`, or `boolean`) or a source pointer object using the same `from` / `scope` rules as a node.
-23. After a conversion function, the converted value MUST be compared with the target schema node.
+23. After a conversion function, the converted value MUST be compared with the target schema node instead of the source type. `filter` and `group` are not conversions, so a node with only those effects keeps the check of item 20 (ADR-0015).
 24. `filter` MUST apply only to an array node itself. An atomic key inside an iteration MUST NOT use the `filter` effect. The executor MUST reject such a document with a clear error.
 25. `filter` on an array MUST keep items as follows: a source pointer paired with an atomic constant keeps items whose source value is strictly equal to the constant; source pointers alone keep items whose every referenced value is truthy.
 26. `group` MUST create dynamic object keys when the target node has no fixed `properties` and `additionalProperties` is a schema. When the target node already has fixed properties, `group` MUST keep items whose group key equals an existing property name and MUST NOT add other keys.

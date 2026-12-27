@@ -686,6 +686,34 @@ export function rootFieldOptions(
   return sourceFieldsUnderScope(sourceSchema);
 }
 
+export interface TypeMismatchHint {
+  reason: string;
+  /** Scalar conversions that make the value fit when appended to the node's `effect`. */
+  conversions: EffectName[];
+}
+
+/**
+ * Why a mapped source does not fit the target type after the node's `effect`,
+ * and which conversions would fix it. The executor checks the type after the
+ * conversions, so a mismatch without a fitting conversion fails at run time.
+ */
+export function typeMismatchHint(
+  sourceNode: JSONSchema,
+  targetNode: JSONSchema,
+  effect: EffectItem[] | undefined,
+): TypeMismatchHint | undefined {
+  const fit = sourceFitsTarget(sourceNode, targetNode, effect);
+  if (fit.ok) return undefined;
+  const conversions =
+    targetKindOf(targetNode) === "scalar"
+      ? SCALAR_CONVERSIONS.filter(
+          (name) =>
+            sourceFitsTarget(sourceNode, targetNode, [...(effect ?? []), { name, params: [] }]).ok,
+        )
+      : [];
+  return { reason: fit.reason ?? SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH, conversions };
+}
+
 /** Atomic source fields under `scope`, for effect params. */
 export function atomicFieldOptions(sourceSchema: JSONSchema, scope?: string): SourceFieldOption[] {
   return sourceFieldsUnderScope(sourceSchema, scope).filter(

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   allowedEffectNames,
+  type EffectName,
   pointerLabel,
   scopeCanExecute,
   scopeLabel,
@@ -36,6 +37,10 @@ const mapped = computed(() => {
   return editor.mappedPointer(keyPath.value);
 });
 const issue = computed(() => editor.issues.value.get(props.node.label));
+const typeMismatch = computed(() => {
+  void editor.document.value;
+  return editor.typeMismatch(keyPath.value);
+});
 const blocked = computed(() => context.value.blocked);
 
 const chosenScope = ref<string | undefined>(undefined);
@@ -141,6 +146,11 @@ function onScope(value: string) {
 function onFrom(pointer: string) {
   editor.map(keyPath.value, pointer, activeScope.value);
 }
+
+function addConversion(name: EffectName) {
+  editor.addEffect(keyPath.value, name);
+  effectsOpen.value = true;
+}
 </script>
 
 <template>
@@ -153,6 +163,7 @@ function onFrom(pointer: string) {
         'is-drop-ok': dropState === 'ok',
         'is-drop-reject': dropState === 'reject',
         'has-issue': Boolean(issue),
+        'has-type-mismatch': Boolean(typeMismatch),
       }"
       data-jst-side="target"
       :data-jst-key="node.label"
@@ -238,6 +249,28 @@ function onFrom(pointer: string) {
       Choose the source array to open its item keys.
     </p>
     <p v-if="issue" class="jst-invalid" data-jst-issue>{{ issue.reason }}</p>
+    <div v-if="typeMismatch" class="jst-type-hint" data-jst-type-hint role="status">
+      <p>
+        <strong>Types differ.</strong> {{ typeMismatch.reason }}.
+        <template v-if="typeMismatch.conversions.length">
+          Add an effect conversion so the result matches the target type:
+        </template>
+        <template v-else>
+          No built-in effect conversion turns this source into the target type; pick another field.
+        </template>
+      </p>
+      <div v-if="typeMismatch.conversions.length" class="jst-type-hint-actions">
+        <JstButton
+          v-for="name in typeMismatch.conversions"
+          :key="name"
+          variant="ghost"
+          :data-jst-add-conversion="name"
+          @click="addConversion(name)"
+        >
+          + {{ name }}
+        </JstButton>
+      </div>
+    </div>
     <EffectList v-if="effectsOpen" :key-path="keyPath" :kind="kind" />
     <ul v-if="node.children.length" class="jst-tree">
       <TargetKeyRow v-for="child in node.children" :key="child.id" :node="child" />

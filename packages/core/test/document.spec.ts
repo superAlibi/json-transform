@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyTransform } from "../src/apply.ts";
 import { createEmptyTransformDocument, parseTransformDocument } from "../src/document.ts";
 import { TransformError } from "../src/error.ts";
-import type { JSONSchema, TransformDocument } from "../src/types.ts";
+import type { JSONSchema, TransformDocument, TransformNode } from "../src/types.ts";
 import { validateDocument } from "../src/validate.ts";
 
 const personSource: JSONSchema = {
@@ -405,6 +405,32 @@ describe("applyTransform", () => {
       { sourceSchema: personSource, targetSchema: personTarget },
     );
     expect(output).toEqual({ name: "ADA" });
+  });
+
+  it("checks the type after effect conversions, and the source type without them", async () => {
+    const sourceSchema: JSONSchema = {
+      type: "object",
+      properties: { age: { type: "integer" }, code: { type: "string" } },
+    };
+    const targetSchema: JSONSchema = {
+      type: "object",
+      properties: { label: { type: "string" } },
+    };
+    const run = (label: TransformNode) =>
+      applyTransform(
+        { age: 36, code: "7" },
+        { kind: "transform", version: 1, keys: { label } },
+        { sourceSchema, targetSchema },
+      );
+    await expect(run({ from: "#/properties/age" })).rejects.toThrow(
+      /Source and target types do not match/,
+    );
+    await expect(
+      run({ from: "#/properties/age", effect: [{ name: "numberToString", params: [] }] }),
+    ).resolves.toEqual({ label: "36" });
+    await expect(
+      run({ from: "#/properties/code", effect: [{ name: "parseNumber", params: [] }] }),
+    ).rejects.toThrow(/Transformed value type does not match target schema/);
   });
 
   it("requires a source validation hook to return a result", async () => {
