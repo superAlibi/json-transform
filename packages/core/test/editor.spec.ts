@@ -13,6 +13,7 @@ import {
   planSourceMapping,
   rootFieldOptions,
   sourceFieldsUnderScope,
+  typeMismatchHint,
   writeNodeAt,
 } from "../src/editor.ts";
 import { runSourceValidation } from "../src/sourceValidation.ts";
@@ -246,6 +247,23 @@ describe("source field options", () => {
       "#/properties/orders",
       "#/properties/warehouse/properties/bins",
     ]);
+  });
+
+  it("names a root type mismatch and the conversions that fix it", () => {
+    const string = { type: "string" } as JSONSchema;
+    const integer = { type: "integer" } as JSONSchema;
+    expect(typeMismatchHint(integer, string, undefined)).toEqual({
+      reason: "source and target types do not match: target expects string, source gives integer",
+      conversions: ["numberToString"],
+    });
+    expect(typeMismatchHint(integer, string, [{ name: "numberToString", params: [] }])).toBe(
+      undefined,
+    );
+    expect(typeMismatchHint(string, { type: "number" }, undefined)?.conversions).toEqual([
+      "parseNumber",
+    ]);
+    expect(typeMismatchHint({ type: "object" }, string, undefined)?.conversions).toEqual([]);
+    expect(typeMismatchHint(string, string, undefined)).toBe(undefined);
   });
 
   it("offers only type-compatible fields", () => {

@@ -49,8 +49,10 @@ export {
   sourceSchemaAt,
   type TargetKeyNode,
   type TargetKind,
+  type TypeMismatchHint,
   targetKindOf,
   targetSchemaAtKeyPath,
+  typeMismatchHint,
   updateEffect,
   writeNodeAt,
 } from "./editor.ts";
