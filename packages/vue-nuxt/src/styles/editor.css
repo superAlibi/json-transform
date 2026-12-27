@@ -44,11 +44,17 @@
   color: var(--jst-text-muted);
 }
 
-.jst-columns {
+.jst-boards {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(16rem, 2fr) minmax(24rem, 3fr);
   gap: 1rem;
-  align-items: start;
+}
+
+.jst-outputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
 }
 
 .jst-column {
@@ -56,6 +62,11 @@
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
+}
+
+.jst-column > .jst-nuxtui-card {
+  flex: 1;
+  min-height: 0;
 }
 
 .jst-column-head {
@@ -93,26 +104,10 @@
   font-weight: 700;
 }
 
-.jst-column[data-jst-column="structure"] {
-  container-type: inline-size;
-}
-
-.jst-structure {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-@container (min-width: 40rem) {
-  .jst-structure {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: start;
-  }
-}
-
 .jst-panel-head,
 .jst-mappings-head,
-.jst-preview-head {
+.jst-preview-head,
+.jst-source-json-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -122,9 +117,10 @@
   background: var(--jst-surface-muted);
 }
 
-.jst-panel-head h3,
+.jst-panel-head h2,
 .jst-mappings-head h3,
-.jst-preview-head h3 {
+.jst-preview-head h3,
+.jst-source-json-head h3 {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
@@ -508,24 +504,50 @@
   min-width: 12rem;
 }
 
+.jst-source-json {
+  display: flex;
+  flex-direction: column;
+}
+
+.jst-source-json-input {
+  flex: 1;
+  width: 100%;
+  min-height: 18rem;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 0;
+  border-radius: 0 0 var(--jst-radius) var(--jst-radius);
+  background: transparent;
+  color: inherit;
+  font-size: 0.75rem;
+  font-family: var(--jst-font-mono);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.jst-source-json-input:focus-visible {
+  outline: 2px solid var(--jst-ring);
+  outline-offset: -2px;
+}
+
+.jst-source-json-error {
+  margin: 0;
+  padding: 0 1rem 0.875rem;
+}
+
 .jst-mappings pre,
 .jst-preview pre {
   max-height: 28rem;
 }
 
-@media (min-width: 1100px) {
-  .jst-columns {
-    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr);
+@media (max-width: 1000px) {
+  .jst-outputs {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .jst-column[data-jst-column="document"],
-  .jst-column[data-jst-column="result"] {
-    position: sticky;
-    top: 1rem;
-  }
-
-  .jst-mappings pre,
-  .jst-preview pre {
-    max-height: calc(100vh - 10rem);
+@media (max-width: 900px) {
+  .jst-boards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

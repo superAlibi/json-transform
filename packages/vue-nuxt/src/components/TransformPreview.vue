@@ -6,6 +6,8 @@ import JstCard from "./ui/JstCard.vue";
 
 const props = defineProps<{
   state: TransformPreviewState;
+  /** Parse error of the Source JSON text. When set, no preview runs. */
+  sourceError?: string | null;
 }>();
 
 const validationLabel = computed(() => {
@@ -33,8 +35,11 @@ const validationLabel = computed(() => {
         {{ validationLabel }}
       </JstBadge>
     </div>
-    <p v-if="state.status === 'idle'" class="jst-empty jst-preview-body">
-      Pass <code>sample-source</code> to preview the transform.
+    <p v-if="sourceError" class="jst-invalid jst-preview-body" data-jst-preview-source-error role="alert">
+      Source JSON is not valid JSON, so the transform did not run.
+    </p>
+    <p v-else-if="state.status === 'idle'" class="jst-empty jst-preview-body">
+      Enter a source JSON to preview the transform.
     </p>
     <p v-else-if="state.status === 'running'" class="jst-empty jst-preview-body">Running…</p>
     <pre v-else-if="state.status === 'ok'" data-jst-preview-output>{{ JSON.stringify(state.output, null, 2) }}</pre>

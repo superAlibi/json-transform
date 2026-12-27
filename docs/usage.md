@@ -34,6 +34,7 @@ const targetOptions: TargetSchemaOption[] = [
 ];
 const targetSchema = ref<JSONSchema>(targetOptions[0].schema);
 const transform = ref<TransformDocument | undefined>(undefined);
+const sampleSource = ref<unknown>({ username: "Ada" });
 const validateSource: ValidateSourceHook = async (source) => ({ ok: source !== null });
 </script>
 
@@ -43,7 +44,7 @@ const validateSource: ValidateSourceHook = async (source) => ({ ok: source !== n
     v-model:target-schema="targetSchema"
     v-model:transform="transform"
     :target-schema-options="targetOptions"
-    :sample-source="{ username: 'Ada' }"
+    v-model:sample-source="sampleSource"
     :validate-source="validateSource"
   />
 </template>
@@ -56,9 +57,10 @@ const validateSource: ValidateSourceHook = async (source) => ({ ok: source !== n
 | `confirm-target-schema-change` | 切换前确认 hook，收到将被清掉的映射；省略时使用内置确认框 |
 | `@target-schema-change` | 切换完成后通知 `{ schema, optionId, cleared }` |
 | `v-model:transform` | 层级 `keys` 变换文档 |
-| `sample-source` | 预览用源 JSON |
+| `v-model:sample-source` | 预览用源 JSON；在编辑器下方 **Source JSON** 栏编辑，合法 JSON 才 emit |
 | `validate-source` | 可选源 JSON 校验 hook；传入时必须返回结果，可以是 Promise |
 
+- 上面一行：左边源 schema（源字段树），右边映射编辑器（目标 key 树）。下面一行三栏：源 JSON、转换文档、转换结果。窄屏按同样顺序上下叠放。
 - 左侧源字段树可拖到右侧目标键上，也可在目标键上挑选 `from`。数组内部先选 `scope`，只列出类型兼容的字段。
 - 目标键顺着目标 schema 分层；`effect` 可增加并拖动排序。`filter` 只出现在数组节点上。
 - 切换目标 schema 后不再适配的映射会被清掉。

@@ -65,23 +65,63 @@ describe("TransformEditor", () => {
     expect(wrapper.find("[data-jst-theme='nuxt-ui']").exists()).toBe(true);
   });
 
-  it("lays out original structure, transform document, and transform result as three columns", () => {
-    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
-    const columns = wrapper.findAll("[data-jst-column]");
+  it("puts the mapping row above three columns for source JSON, document, and result", () => {
+    const wrapper = mount(TransformEditor, {
+      props: { sourceSchema, targetSchema, sampleSource: { username: "Ada" } },
+    });
+    const rows = wrapper.findAll("[data-jst-row]");
+    expect(rows.map((row) => row.attributes("data-jst-row"))).toEqual(["mapping", "data"]);
+
+    const panels = rows[0]?.findAll("[data-jst-panel]") ?? [];
+    expect(panels.map((panel) => panel.attributes("data-jst-panel"))).toEqual(["source", "target"]);
+    expect(rows[0]?.find("[data-jst-column]").exists()).toBe(false);
+
+    const columns = rows[1]?.findAll("[data-jst-column]") ?? [];
     expect(columns.map((column) => column.attributes("data-jst-column"))).toEqual([
-      "structure",
+      "source",
       "document",
       "result",
     ]);
     expect(columns.map((column) => column.find(".jst-column-head h2").text())).toEqual([
-      "Original structure",
+      "Source JSON",
       "Transform document",
       "Transform result",
     ]);
-    expect(columns[0]?.find("[data-jst-panel='source']").exists()).toBe(true);
-    expect(columns[0]?.find("[data-jst-panel='target']").exists()).toBe(true);
+    const sourceJson = columns[0]?.find("[data-jst-source-json]").element as HTMLTextAreaElement;
+    expect(JSON.parse(sourceJson.value)).toEqual({ username: "Ada" });
     expect(columns[1]?.find("[data-jst-document]").exists()).toBe(true);
     expect(columns[2]?.find("[data-jst-preview]").exists()).toBe(true);
+  });
+
+  it("edits the source JSON, emits valid JSON, and reports invalid JSON in the result", async () => {
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        sampleSource: { username: "Ada" },
+        transform: {
+          kind: "transform",
+          version: 1,
+          keys: { name: { from: "#/properties/username" } },
+        },
+      },
+    });
+    await flushPromises();
+    expect(JSON.parse(wrapper.find("[data-jst-preview-output]").text())).toEqual({ name: "Ada" });
+
+    const input = wrapper.find("[data-jst-source-json]");
+    await input.setValue('{ "username": "Grace" }');
+    await flushPromises();
+    expect(wrapper.emitted("update:sampleSource")?.at(-1)).toEqual([{ username: "Grace" }]);
+    expect(JSON.parse(wrapper.find("[data-jst-preview-output]").text())).toEqual({ name: "Grace" });
+
+    const emitted = wrapper.emitted("update:sampleSource")?.length;
+    await input.setValue('{ "username": ');
+    await flushPromises();
+    expect(wrapper.emitted("update:sampleSource")?.length).toBe(emitted);
+    expect(wrapper.find("[data-jst-source-json-error]").exists()).toBe(true);
+    expect(wrapper.find("[data-jst-preview-source-error]").exists()).toBe(true);
+    expect(wrapper.find("[data-jst-preview-output]").exists()).toBe(false);
   });
 
   it("defaults the target schema to a clone of the source schema", async () => {
