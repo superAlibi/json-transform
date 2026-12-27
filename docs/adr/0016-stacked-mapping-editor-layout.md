@@ -4,7 +4,7 @@
 
 Accepted
 
-Supersedes ADR-0013. Refines the layout of ADR-0012 decision 8. Mapping semantics, the root `from` list of ADR-0014, the document shape, and the executor are unchanged.
+Supersedes ADR-0013. Refines the layout of ADR-0012 decision 8. Mapping semantics, the root `from` list of ADR-0014, the `effect` conversion hint of ADR-0015, the document shape, and the executor are unchanged.
 
 ## Context
 
