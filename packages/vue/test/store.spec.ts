@@ -79,6 +79,16 @@ describe("drag and pick interaction", () => {
     expect(store.document.value.keys?.name).toEqual({ from: "#/properties/age" });
   });
 
+  it("marks root field options whose type differs, and updates the marks with the effect", () => {
+    const { editor } = setup();
+    const marks = () =>
+      editor.fieldOptions(["name"]).map((option) => option.typeMismatch?.conversions);
+    expect(marks()).toEqual([undefined, ["numberToString"], []]);
+    editor.map(["name"], "#/properties/age");
+    editor.addEffect(["name"], "numberToString");
+    expect(marks()).toEqual([[], undefined, []]);
+  });
+
   it("rejects a non-array pick on a target array with the reason", () => {
     const { store, interaction } = setup();
     interaction.startPick(["shipping"]);

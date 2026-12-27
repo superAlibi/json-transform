@@ -17,7 +17,7 @@ import {
   writeNodeAt,
 } from "../src/editor.ts";
 import { runSourceValidation } from "../src/sourceValidation.ts";
-import type { JSONSchema, TransformDocument } from "../src/types.ts";
+import type { EffectItem, JSONSchema, TransformDocument } from "../src/types.ts";
 
 const sourceSchema: JSONSchema = {
   type: "object",
@@ -235,6 +235,30 @@ describe("source field options", () => {
       "#/properties/warehouse/properties/bins",
     ]);
     expect(fields.every((field) => !field.pointer.includes("/items"))).toBe(true);
+  });
+
+  it("marks root options whose type does not fit the target after its effect", () => {
+    const string = { type: "string" } as JSONSchema;
+    const marks = (effect?: EffectItem[]) =>
+      Object.fromEntries(
+        rootFieldOptions(sourceSchema, string, effect)
+          .slice(0, 3)
+          .map((field) => [field.pointer, field.typeMismatch?.conversions]),
+      );
+    expect(marks()).toEqual({
+      "#/properties/username": undefined,
+      "#/properties/age": ["numberToString"],
+      "#/properties/address": [],
+    });
+    const age = rootFieldOptions(sourceSchema, string, undefined)[1];
+    expect(age?.typeMismatch?.reason).toBe(
+      "source and target types do not match: target expects string, source gives integer",
+    );
+    expect(marks([{ name: "numberToString", params: [] }])).toEqual({
+      "#/properties/username": [],
+      "#/properties/age": undefined,
+      "#/properties/address": [],
+    });
   });
 
   it("keeps the source array rule for a root target array", () => {

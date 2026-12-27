@@ -96,6 +96,8 @@ export interface SourceFieldOption {
   type?: MappingNodeType;
   typeLabel: string;
   schema: JSONSchema;
+  /** Set on root `from` options whose type does not fit the target key after its `effect`. */
+  typeMismatch?: TypeMismatchHint;
 }
 
 export type PlanResult = { ok: true; node: TransformNode } | { ok: false; reason: string };
@@ -672,8 +674,9 @@ function opensIteration(targetNode: JSONSchema, effect: EffectItem[] | undefined
 /**
  * `from` options for a target key outside any iteration: every source field
  * reached from the root through object properties, never through an array.
- * Types are not matched. A target array or group node opens an iteration, so
- * it still needs a compatible source array.
+ * Types are not filtered; an option whose type does not fit carries
+ * `typeMismatch`. A target array or group node opens an iteration, so it
+ * still needs a compatible source array.
  */
 export function rootFieldOptions(
   sourceSchema: JSONSchema,
@@ -683,7 +686,10 @@ export function rootFieldOptions(
   if (opensIteration(targetNode, effect)) {
     return compatibleFieldOptions(sourceSchema, targetNode, effect);
   }
-  return sourceFieldsUnderScope(sourceSchema);
+  return sourceFieldsUnderScope(sourceSchema).map((option) => {
+    const typeMismatch = typeMismatchHint(option.schema, targetNode, effect);
+    return typeMismatch ? { ...option, typeMismatch } : option;
+  });
 }
 
 export interface TypeMismatchHint {
