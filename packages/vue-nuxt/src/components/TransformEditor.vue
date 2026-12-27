@@ -173,8 +173,9 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <p class="jst-kicker">JSON Transform</p>
         <h1>Map source fields onto target keys</h1>
         <p>
-          Drag a source field onto a target key, or pick it on the key. Inside an array, choose the
-          scope first; only compatible fields are offered.
+          Drag a source field onto a target key, or pick it on the key. Outside an array any field
+          reached through objects is offered; inside an array, choose the scope first and only
+          compatible fields are offered.
         </p>
       </div>
       <div class="jst-header-actions">

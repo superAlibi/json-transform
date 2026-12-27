@@ -93,8 +93,11 @@
   font-weight: 700;
 }
 
-.jst-structure {
+.jst-column[data-jst-column="structure"] {
   container-type: inline-size;
+}
+
+.jst-structure {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
