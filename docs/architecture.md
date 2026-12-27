@@ -40,7 +40,13 @@ jse-transform-monorepo/
 
 ## 3. 界面
 
-`@jse-transform/vue-nuxt` 提供 Nuxt UI 风格默认主题与 `TransformEditor`，角色对齐 `@jse-editor/vue-nuxt`。宿主可以是普通 Vue，不必是 Nuxt 应用。`TransformEditor` 绘制自己的源树（可拖）和目标树（可 drop / 可挑选）。只有用户要改 schema 结构时，对应一侧才换成 `JsonSchemaEditor`。
+`@jse-transform/vue-nuxt` 提供 Nuxt UI 风格默认主题与 `TransformEditor`，角色对齐 `@jse-editor/vue-nuxt`。宿主可以是普通 Vue，不必是 Nuxt 应用。`TransformEditor` 绘制自己的源树（可拖）和目标键树（可 drop / 可挑选）。只有用户要改 schema 结构时，对应一侧才换成 `JsonSchemaEditor`。
+
+编辑规则分三层，见 [ADR-0012](./adr/0012-vue-mapping-editor.md)：
+
+- `@jse-transform/core` 的 `editor` 模块：目标键树、可选 `scope` 列表、兼容字段、写入文档、切换后的适配清理。
+- `@jse-transform/vue`：把上面的规则包成响应式 composable（编辑器、拖放 / 挑选交互、目标 schema 切换、预览）。
+- `@jse-transform/vue-nuxt`：只负责绘制与主题。
 
 ## 4. 产物
 

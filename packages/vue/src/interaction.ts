@@ -1,46 +1,37 @@
-import { clonePath, type JSONSchema, type SchemaPath } from "@jse-transform/core";
+import { type KeyPath, keyPathId } from "@jse-transform/core";
 import { type InjectionKey, inject, provide, reactive } from "vue";
-import { useTransformStore, type VueTransformStore } from "./store.ts";
+import type { TransformEditor } from "./editor.ts";
 
 export interface MappingInteractionState {
-  draggingSource: SchemaPath | null;
-  pickingTarget: SchemaPath | null;
-  hoverTarget: SchemaPath | null;
+  /** Absolute source pointer being dragged. */
+  draggingSource: string | null;
+  /** Target key waiting for a source pick. */
+  pickingTarget: KeyPath | null;
+  hoverTarget: string | null;
   lastRejection: string | null;
   rejectionCount: number;
 }
 
-export interface MappingInteractionSchemas {
-  sourceSchema: JSONSchema;
-  targetSchema: JSONSchema;
-}
-
-export interface MappingInteractionOptions {
-  getSchemas?: () => MappingInteractionSchemas;
-}
-
 export interface MappingInteraction {
   state: MappingInteractionState;
-  startDrag(source: SchemaPath): void;
+  startDrag(pointer: string): void;
   endDrag(): void;
-  hover(target: SchemaPath | null): void;
-  dropOnTarget(target: SchemaPath, source?: SchemaPath | null): boolean;
-  startPick(target: SchemaPath): void;
+  hover(keyPath: KeyPath | null): void;
+  /** Whether dropping the dragged (or given) source onto the key would be accepted. */
+  canDrop(keyPath: KeyPath, pointer?: string | null): boolean;
+  dropOnTarget(keyPath: KeyPath, pointer?: string | null): boolean;
+  startPick(keyPath: KeyPath): void;
   cancelPick(): void;
-  pickSource(source: SchemaPath): boolean;
+  pickSource(pointer: string): boolean;
 }
 
 export const MappingInteractionKey: InjectionKey<MappingInteraction> = Symbol(
   "jse-transform-interaction",
 );
 
-const DEFERRED =
-  "Vue drag and pick for the keys document are not in this stage; the executor runs the document.";
+export const DRAG_MIME = "application/x-jse-transform-pointer";
 
-export function createMappingInteraction(
-  _store: VueTransformStore,
-  _options: MappingInteractionOptions = {},
-): MappingInteraction {
+export function createMappingInteraction(editor: TransformEditor): MappingInteraction {
   const state = reactive<MappingInteractionState>({
     draggingSource: null,
     pickingTarget: null,
@@ -49,41 +40,50 @@ export function createMappingInteraction(
     rejectionCount: 0,
   });
 
-  const refuse = (): false => {
-    state.lastRejection = DEFERRED;
-    state.rejectionCount += 1;
-    state.draggingSource = null;
-    state.pickingTarget = null;
-    state.hoverTarget = null;
-    return false;
+  const apply = (keyPath: KeyPath, pointer: string): boolean => {
+    const ok = editor.map(keyPath, pointer);
+    state.lastRejection = ok ? null : editor.lastRejection.value;
+    if (!ok) state.rejectionCount += 1;
+    return ok;
   };
 
   return {
     state,
-    startDrag(source) {
-      state.draggingSource = clonePath(source);
+    startDrag(pointer) {
+      state.draggingSource = pointer;
       state.pickingTarget = null;
     },
     endDrag() {
       state.draggingSource = null;
       state.hoverTarget = null;
     },
-    hover(target) {
-      state.hoverTarget = target ? clonePath(target) : null;
+    hover(keyPath) {
+      state.hoverTarget = keyPath ? keyPathId(keyPath) : null;
     },
-    dropOnTarget() {
-      return refuse();
+    canDrop(keyPath, pointer) {
+      const source = pointer ?? state.draggingSource;
+      return source ? editor.plan(keyPath, source).ok : false;
     },
-    startPick(target) {
-      state.pickingTarget = clonePath(target);
+    dropOnTarget(keyPath, pointer) {
+      const source = pointer ?? state.draggingSource;
+      state.draggingSource = null;
+      state.hoverTarget = null;
+      if (!source) return false;
+      return apply(keyPath, source);
+    },
+    startPick(keyPath) {
+      state.pickingTarget = [...keyPath];
       state.draggingSource = null;
     },
     cancelPick() {
       state.pickingTarget = null;
     },
-    pickSource() {
-      if (!state.pickingTarget) return false;
-      return refuse();
+    pickSource(pointer) {
+      const target = state.pickingTarget;
+      if (!target) return false;
+      const ok = apply(target, pointer);
+      if (ok) state.pickingTarget = null;
+      return ok;
     },
   };
 }
@@ -99,10 +99,4 @@ export function useMappingInteraction(): MappingInteraction {
     throw new Error("useMappingInteraction() requires provideMappingInteraction() in an ancestor.");
   }
   return interaction;
-}
-
-export function useProvidedMappingInteraction(): MappingInteraction {
-  const existing = inject(MappingInteractionKey, undefined);
-  if (existing) return existing;
-  return createMappingInteraction(useTransformStore());
 }

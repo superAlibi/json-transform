@@ -1,30 +1,28 @@
 <script setup lang="ts">
-import { type JSONSchema, validateDocument } from "@jse-transform/core";
-import { useTransformStore } from "@jse-transform/vue";
+import { useTransformEditor } from "@jse-transform/vue";
 import { computed } from "vue";
+import JstButton from "./ui/JstButton.vue";
 import JstCard from "./ui/JstCard.vue";
 
-const props = defineProps<{
-  sourceSchema: JSONSchema;
-  targetSchema: JSONSchema;
-}>();
+const editor = useTransformEditor();
 
-const store = useTransformStore();
-
-const validation = computed(() =>
-  validateDocument(props.sourceSchema, props.targetSchema, store.document.value),
-);
-
-const keyCount = computed(() => Object.keys(store.document.value.keys ?? {}).length);
+const issues = computed(() => [...editor.issues.value.values()]);
+const mode = computed(() => (editor.document.value.keys ? "keys" : "copy"));
 </script>
 
 <template>
-  <JstCard class="jst-mappings" data-jst-mapping-list>
+  <JstCard class="jst-mappings" data-jst-mapping-list :data-jst-document-mode="mode">
     <div class="jst-mappings-head">
-      <h2>Transform keys</h2>
-      <span class="jst-type">{{ keyCount }} {{ keyCount === 1 ? "key" : "keys" }}</span>
+      <h2>Transform document</h2>
+      <JstButton v-if="issues.length" variant="ghost" data-jst-clear-stale @click="editor.clearStale()">
+        Clear {{ issues.length }} stale {{ issues.length === 1 ? "mapping" : "mappings" }}
+      </JstButton>
     </div>
-    <p v-if="!validation.ok" class="jst-invalid">{{ validation.issues.join("; ") }}</p>
-    <pre>{{ JSON.stringify(store.document.value, null, 2) }}</pre>
+    <ul v-if="issues.length" class="jst-issue-list">
+      <li v-for="issue in issues" :key="issue.path" class="jst-invalid">
+        <code>{{ issue.path }}</code> {{ issue.reason }}
+      </li>
+    </ul>
+    <pre data-jst-document>{{ JSON.stringify(editor.document.value, null, 2) }}</pre>
   </JstCard>
 </template>

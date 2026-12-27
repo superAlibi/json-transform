@@ -184,8 +184,267 @@
   font-family: var(--jst-font-mono);
 }
 
+.jst-header-actions,
+.jst-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.jst-boards {
+  grid-template-columns: minmax(16rem, 2fr) minmax(24rem, 3fr);
+}
+
+.jst-outputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.jst-outputs .jst-mappings,
+.jst-outputs .jst-preview {
+  margin-top: 0;
+}
+
+.jst-mappings pre {
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  overflow: auto;
+  max-height: 24rem;
+  font-size: 0.75rem;
+  font-family: var(--jst-font-mono);
+}
+
+.jst-mapping-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.jst-drag-handle {
+  color: var(--jst-border-strong);
+  font-size: 0.75rem;
+  letter-spacing: -0.15em;
+  cursor: grab;
+  user-select: none;
+}
+
+.jst-in-array {
+  color: var(--jst-text-muted);
+  font-family: var(--jst-font-mono);
+  font-size: 0.6875rem;
+}
+
+.jst-row.is-dragging {
+  opacity: 0.55;
+}
+
+.jst-row.is-pickable {
+  box-shadow: inset 0 0 0 2px var(--jst-primary);
+  cursor: pointer;
+}
+
+.jst-row.is-unpickable {
+  opacity: 0.5;
+}
+
+.jst-key-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.jst-key-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.jst-key-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+.jst-key-controls .jst-nuxtui-btn {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.jst-required {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.jst-row.is-blocked {
+  opacity: 0.6;
+}
+
+.jst-row.is-drop-ok {
+  background: var(--jst-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--jst-primary);
+}
+
+.jst-row.is-drop-reject {
+  background: var(--jst-danger-soft);
+  box-shadow: inset 0 0 0 2px var(--jst-danger);
+}
+
+.jst-row.has-issue {
+  box-shadow: inset 0 0 0 1px var(--jst-danger);
+}
+
+.jst-hint {
+  margin: 0.125rem 0 0.25rem 0.625rem;
+  color: var(--jst-text-muted);
+  font-size: 0.75rem;
+}
+
+.jst-key > .jst-invalid {
+  margin: 0.125rem 0 0.25rem 0.625rem;
+}
+
+.jst-count {
+  margin-left: 0.25rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--jst-primary-soft);
+  font-size: 0.6875rem;
+}
+
+.jst-effects {
+  margin: 0.25rem 0 0.5rem 1rem;
+  padding: 0.5rem;
+  border-radius: var(--jst-radius);
+  background: var(--jst-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--jst-border);
+}
+
+.jst-effect-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.jst-effect {
+  margin-bottom: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--jst-radius);
+  background: var(--jst-surface);
+  box-shadow: inset 0 0 0 1px var(--jst-border);
+}
+
+.jst-effect.is-over {
+  box-shadow: inset 0 0 0 2px var(--jst-primary);
+}
+
+.jst-effect-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.jst-effect-head .jst-nuxtui-btn {
+  padding: 0.125rem 0.375rem;
+  font-size: 0.75rem;
+}
+
+.jst-effect-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  background: var(--jst-surface-hover);
+  font-size: 0.6875rem;
+}
+
+.jst-spacer {
+  flex: 1;
+}
+
+.jst-param,
+.jst-effect-actions,
+.jst-group-keys,
+.jst-effect-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+
+.jst-param-label {
+  color: var(--jst-text-muted);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.jst-effect-actions .jst-nuxtui-btn {
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.jst-issue-list {
+  margin: 0;
+  padding: 0.5rem 1rem 0 1.75rem;
+}
+
+.jst-error {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.375rem 0.75rem;
+  margin: 0;
+  padding: 0.875rem 1rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.jst-error dt {
+  color: var(--jst-text-muted);
+  font-weight: 600;
+}
+
+.jst-error dd {
+  margin: 0;
+  color: #b91c1c;
+}
+
+.jst-preview-body {
+  margin: 0;
+  padding: 0.875rem 1rem;
+}
+
+.jst-cleared-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.jst-cleared-list li {
+  margin: 0.25rem 0;
+}
+
+.jst-cleared-list .jst-type {
+  margin-left: 0.5rem;
+}
+
+.jst-schema-select {
+  min-width: 12rem;
+}
+
 @media (max-width: 900px) {
-  .jst-boards {
+  .jst-boards,
+  .jst-outputs {
     grid-template-columns: 1fr;
   }
 }

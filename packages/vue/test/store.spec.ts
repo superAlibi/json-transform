@@ -1,6 +1,51 @@
+import type { JSONSchema, TransformDocument } from "@jse-transform/core";
 import { describe, expect, it } from "vitest";
+import { nextTick } from "vue";
+import { createTransformEditor } from "../src/editor.ts";
 import { createMappingInteraction } from "../src/interaction.ts";
+import { useTransformPreview } from "../src/preview.ts";
 import { createVueTransformStore } from "../src/store.ts";
+import { createTargetSchemaSwitch } from "../src/targetSchema.ts";
+
+const sourceSchema: JSONSchema = {
+  type: "object",
+  properties: {
+    username: { type: "string" },
+    age: { type: "integer" },
+    addresses: {
+      type: "array",
+      items: { type: "object", properties: { street: { type: "string" } } },
+    },
+  },
+};
+
+const targetSchema: JSONSchema = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    shipping: {
+      type: "array",
+      items: { type: "object", properties: { line1: { type: "string" } } },
+    },
+  },
+};
+
+function setup(document?: TransformDocument) {
+  const store = createVueTransformStore(document);
+  const editor = createTransformEditor({
+    store,
+    sourceSchema: () => sourceSchema,
+    targetSchema: () => targetSchema,
+  });
+  return { store, editor, interaction: createMappingInteraction(editor) };
+}
+
+async function settle() {
+  for (let index = 0; index < 5; index += 1) {
+    await nextTick();
+    await Promise.resolve();
+  }
+}
 
 describe("vue transform store", () => {
   it("holds a keys document", () => {
@@ -11,13 +56,123 @@ describe("vue transform store", () => {
     });
     expect(store.document.value.keys?.name?.from).toBe("#/properties/username");
   });
+});
 
-  it("does not write keys from drag or pick in this stage", () => {
-    const store = createVueTransformStore();
-    const interaction = createMappingInteraction(store);
-    interaction.startDrag([]);
-    expect(interaction.dropOnTarget([])).toBe(false);
+describe("drag and pick interaction", () => {
+  it("writes a compatible drop onto the target key", () => {
+    const { store, interaction } = setup();
+    interaction.startDrag("#/properties/username");
+    expect(interaction.canDrop(["name"])).toBe(true);
+    expect(interaction.dropOnTarget(["name"])).toBe(true);
+    expect(store.document.value.keys?.name).toEqual({ from: "#/properties/username" });
+  });
+
+  it("rejects an incompatible pick with the reason", () => {
+    const { store, interaction } = setup();
+    interaction.startPick(["name"]);
+    expect(interaction.pickSource("#/properties/age")).toBe(false);
+    expect(interaction.state.lastRejection).toContain("source and target types do not match");
     expect(store.document.value.keys).toBeUndefined();
-    expect(interaction.state.lastRejection).toContain("not in this stage");
+  });
+
+  it("maps an array item field with the opened scope", () => {
+    const { store, editor } = setup();
+    expect(editor.map(["shipping"], "#/properties/addresses")).toBe(true);
+    expect(
+      editor.map(["shipping", "line1"], "#/properties/addresses/items/properties/street"),
+    ).toBe(true);
+    expect(store.document.value.keys?.shipping?.keys?.line1).toEqual({
+      scope: "#/properties/addresses/items",
+      from: "#/properties/street",
+    });
+    expect(editor.mappedPointer(["shipping", "line1"])).toBe(
+      "#/properties/addresses/items/properties/street",
+    );
+  });
+
+  it("reorders effects", () => {
+    const { store, editor } = setup();
+    editor.map(["name"], "#/properties/username");
+    editor.addEffect(["name"], "upperCase");
+    editor.addEffect(["name"], "lowerCase");
+    editor.moveEffect(["name"], 1, 0);
+    expect(store.document.value.keys?.name?.effect?.map((item) => item.name)).toEqual([
+      "lowerCase",
+      "upperCase",
+    ]);
+  });
+});
+
+describe("target schema switch", () => {
+  it("asks for confirmation and clears mappings that no longer fit", async () => {
+    const { store, editor } = setup();
+    editor.map(["name"], "#/properties/username");
+    editor.map(["shipping"], "#/properties/addresses");
+    let current: JSONSchema = targetSchema;
+    let asked = 0;
+    const flat: JSONSchema = {
+      type: "object",
+      properties: { name: { type: "string" }, shipping: { type: "string" } },
+    };
+    const switcher = createTargetSchemaSwitch({
+      store,
+      sourceSchema: () => sourceSchema,
+      targetSchema: () => current,
+      options: () => [
+        { id: "original", label: "Original", schema: targetSchema },
+        { id: "flat", label: "Flat", schema: flat },
+      ],
+      confirm: () => (change) => {
+        asked += 1;
+        expect(change.cleared.map((issue) => issue.path)).toEqual(["shipping"]);
+        return asked > 1;
+      },
+      onChange: (schema) => {
+        current = schema;
+      },
+    });
+    expect(switcher.selectedId.value).toBe("original");
+    expect(switcher.options.value[0]?.id).toBe("source-clone");
+    expect(await switcher.switchTo("flat")).toBe(false);
+    expect(store.document.value.keys?.shipping).toBeDefined();
+    expect(await switcher.switchTo("flat")).toBe(true);
+    expect(current).toEqual(flat);
+    expect(store.document.value.keys).toEqual({ name: { from: "#/properties/username" } });
+  });
+});
+
+describe("preview", () => {
+  it("runs without a validation hook and surfaces missing values", async () => {
+    const { store } = setup({
+      kind: "transform",
+      version: 1,
+      keys: { name: { from: "#/properties/username" } },
+    });
+    const state = useTransformPreview({
+      source: () => ({}),
+      document: () => store.document.value,
+      sourceSchema: () => sourceSchema,
+      targetSchema: () => targetSchema,
+    });
+    await settle();
+    expect(state.value.status).toBe("error");
+    expect(state.value.validation).toBe("not-provided");
+    expect(state.value.error?.reason).toBe("Missing source value");
+    expect(state.value.error?.field).toBe("#/properties/username");
+  });
+
+  it("stops when an async validation hook fails", async () => {
+    const { store } = setup();
+    const state = useTransformPreview({
+      source: () => ({ username: 1 }),
+      document: () => store.document.value,
+      sourceSchema: () => sourceSchema,
+      targetSchema: () => targetSchema,
+      validateSource: () => async () => ({ ok: false, issues: ["username must be a string"] }),
+    });
+    await settle();
+    expect(state.value.status).toBe("error");
+    expect(state.value.validation).toBe("failed");
+    expect(state.value.error?.expected).toBe("username must be a string");
   });
 });

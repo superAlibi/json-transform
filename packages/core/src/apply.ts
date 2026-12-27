@@ -14,6 +14,7 @@ import {
   propertyPointer,
 } from "./pointer.ts";
 import { resolveSchemaAtPath } from "./schemaWalk.ts";
+import { runSourceValidation } from "./sourceValidation.ts";
 import { mappingTypesCompatible, schemaNodeType } from "./typeCompat.ts";
 import type {
   ApplyTransformOptions,
@@ -776,20 +777,19 @@ function validateTargetValue(value: unknown, schema: JSONSchema, field: string):
 }
 
 async function runSourceHook(source: unknown, options: ApplyTransformOptions): Promise<void> {
-  if (!options.validateSource) return;
-  const result = await options.validateSource(source, options.sourceSchema);
-  if (!result || typeof result !== "object" || typeof result.ok !== "boolean") {
+  const outcome = await runSourceValidation(source, options.sourceSchema, options.validateSource);
+  if (outcome.status === "invalid-result") {
     fail(
       "Source validation hook must return a result",
       "validateSource",
       "an object with boolean ok",
     );
   }
-  if (!result.ok) {
+  if (outcome.status === "failed") {
     fail(
       "Source JSON failed caller validation",
       "source",
-      result.issues?.join("; ") || "a source document that passes the caller hook",
+      outcome.issues.join("; ") || "a source document that passes the caller hook",
     );
   }
 }
