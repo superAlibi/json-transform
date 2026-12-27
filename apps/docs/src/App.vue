@@ -188,7 +188,11 @@ function onTargetSchemaChange(change: { optionId: string; cleared: { path: strin
       :validate-source="validateSource"
       @target-schema-change="onTargetSchemaChange"
     />
-    <section class="demo-host">
+    <section class="demo-host" aria-label="Host controls">
+      <p class="demo-host-note">
+        Host controls below sit outside <code>TransformEditor</code>: they feed the sample source and
+        options into the three columns above.
+      </p>
       <div class="demo-host-col">
         <h2>Sample source (host)</h2>
         <textarea v-model="sampleText" spellcheck="false" data-demo-sample />

@@ -44,10 +44,67 @@
   color: var(--jst-text-muted);
 }
 
-.jst-boards {
+.jst-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  align-items: start;
+}
+
+.jst-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.jst-column-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0 0.125rem;
+}
+
+.jst-column-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.jst-column-head p {
+  margin: 0.125rem 0 0;
+  color: var(--jst-text-muted);
+  font-size: 0.8125rem;
+}
+
+.jst-column-index {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.0625rem;
+  border-radius: 999px;
+  background: var(--jst-primary);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.jst-structure {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@container (min-width: 40rem) {
+  .jst-structure {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
 }
 
 .jst-panel-head,
@@ -62,9 +119,9 @@
   background: var(--jst-surface-muted);
 }
 
-.jst-panel-head h2,
-.jst-mappings-head h2,
-.jst-preview-head h2 {
+.jst-panel-head h3,
+.jst-mappings-head h3,
+.jst-preview-head h3 {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
@@ -145,11 +202,6 @@
   font-size: 0.875rem;
 }
 
-.jst-mappings,
-.jst-preview {
-  margin-top: 1rem;
-}
-
 .jst-mapping-list {
   list-style: none;
   margin: 0;
@@ -192,28 +244,10 @@
   gap: 0.5rem;
 }
 
-.jst-boards {
-  grid-template-columns: minmax(16rem, 2fr) minmax(24rem, 3fr);
-}
-
-.jst-outputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  margin-top: 1rem;
-  align-items: start;
-}
-
-.jst-outputs .jst-mappings,
-.jst-outputs .jst-preview {
-  margin-top: 0;
-}
-
 .jst-mappings pre {
   margin: 0;
   padding: 0.75rem 1rem 1rem;
   overflow: auto;
-  max-height: 24rem;
   font-size: 0.75rem;
   font-family: var(--jst-font-mono);
 }
@@ -442,9 +476,24 @@
   min-width: 12rem;
 }
 
-@media (max-width: 900px) {
-  .jst-boards,
-  .jst-outputs {
-    grid-template-columns: 1fr;
+.jst-mappings pre,
+.jst-preview pre {
+  max-height: 28rem;
+}
+
+@media (min-width: 1100px) {
+  .jst-columns {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .jst-column[data-jst-column="document"],
+  .jst-column[data-jst-column="result"] {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .jst-mappings pre,
+  .jst-preview pre {
+    max-height: calc(100vh - 10rem);
   }
 }

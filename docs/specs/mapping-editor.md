@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), and [ADR-0012](../adr/0012-vue-mapping-editor.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), and [ADR-0013](../adr/0013-three-column-mapping-editor.md).
 
 ## Packages
 
@@ -47,7 +47,13 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 26. `@jse-editor/vue-nuxt` MUST open only when the user edits source or target schema structure.
 27. Closing the structure editor MUST return to the mapping trees.
 
+## Layout
+
+28. On a wide screen `TransformEditor` MUST render one row of three labeled columns: **Original structure** (source tree and target key tree, where mapping happens), **Transform document** (the current `keys` document), and **Transform result** (the preview or the executor error).
+29. On a narrow screen the columns MAY stack in that order.
+30. Host controls such as a sample source editor MUST stay outside `TransformEditor`.
+
 ## Reserved
 
-28. React and Solid packages MUST remain unimplemented placeholders in this stage.
-29. `apps/docs` MUST stay private and MUST NOT be published.
+31. React and Solid packages MUST remain unimplemented placeholders in this stage.
+32. `apps/docs` MUST stay private and MUST NOT be published.

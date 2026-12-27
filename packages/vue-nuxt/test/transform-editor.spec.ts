@@ -56,6 +56,25 @@ describe("TransformEditor", () => {
     expect(wrapper.find("[data-jst-theme='nuxt-ui']").exists()).toBe(true);
   });
 
+  it("lays out original structure, transform document, and transform result as three columns", () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    const columns = wrapper.findAll("[data-jst-column]");
+    expect(columns.map((column) => column.attributes("data-jst-column"))).toEqual([
+      "structure",
+      "document",
+      "result",
+    ]);
+    expect(columns.map((column) => column.find(".jst-column-head h2").text())).toEqual([
+      "Original structure",
+      "Transform document",
+      "Transform result",
+    ]);
+    expect(columns[0]?.find("[data-jst-panel='source']").exists()).toBe(true);
+    expect(columns[0]?.find("[data-jst-panel='target']").exists()).toBe(true);
+    expect(columns[1]?.find("[data-jst-document]").exists()).toBe(true);
+    expect(columns[2]?.find("[data-jst-preview]").exists()).toBe(true);
+  });
+
   it("defaults the target schema to a clone of the source schema", async () => {
     const wrapper = mount(TransformEditor, { props: { sourceSchema } });
     await flushPromises();
