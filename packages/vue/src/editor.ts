@@ -23,6 +23,7 @@ import {
   setArrayMode,
   sourcePointerOf,
   sourceSchemaAt,
+  switchScope,
   type TargetKeyNode,
   type TransformDocument,
   type TransformNode,
@@ -83,6 +84,8 @@ export interface TransformEditor {
   plan(keyPath: KeyPath, pointer: string, preferredScope?: string): PlanResult;
   map(keyPath: KeyPath, pointer: string, preferredScope?: string): boolean;
   clear(keyPath: KeyPath): void;
+  /** Move a key inside an iteration to another scope, dropping its `from`. */
+  switchScope(keyPath: KeyPath, scope: string): void;
   setArrayMode(keyPath: KeyPath, mode: "copy" | "keys"): void;
   addEffect(keyPath: KeyPath, name: EffectName): void;
   removeEffect(keyPath: KeyPath, index: number): void;
@@ -187,6 +190,11 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
           keyPath,
           undefined,
         ),
+      );
+    },
+    switchScope(keyPath, scope) {
+      commit(
+        switchScope(options.sourceSchema(), options.targetSchema(), document.value, keyPath, scope),
       );
     },
     setArrayMode(keyPath, mode) {

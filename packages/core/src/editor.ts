@@ -948,6 +948,32 @@ export function setArrayMode(
   return next;
 }
 
+/**
+ * Switch the scope of a key inside an iteration. A different scope drops the
+ * key's `from`, and on an array or group node the item `keys` read through
+ * it; the `effect` stays. A node left with no `effect` and no `keys` is
+ * removed, so no half-mapped node stays behind.
+ */
+export function switchScope(
+  sourceSchema: JSONSchema,
+  targetSchema: JSONSchema,
+  document: TransformDocument,
+  keyPath: KeyPath,
+  scope: string,
+): TransformDocument {
+  const node = nodeAt(document, keyPath);
+  if (!node || node.scope === scope) return cloneTransformDocument(document);
+  const schema = targetSchemaAtKeyPath(targetSchema, keyPath);
+  const kind = schema ? targetKindOf(schema) : undefined;
+  const next: TransformNode = { scope };
+  if (node.effect) next.effect = node.effect.map(cloneEffect);
+  if (node.keys && kind !== "array" && kind !== "dynamic") {
+    next.keys = cloneTransformDocument({ kind: "transform", version: 1, keys: node.keys }).keys;
+  }
+  const keep = next.effect !== undefined || next.keys !== undefined;
+  return writeNodeAt(sourceSchema, targetSchema, document, keyPath, keep ? next : undefined);
+}
+
 export function updateEffect(
   document: TransformDocument,
   keyPath: KeyPath,

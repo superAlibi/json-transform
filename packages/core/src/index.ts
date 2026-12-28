@@ -47,6 +47,7 @@ export {
   sourceFitsTarget,
   sourcePointerOf,
   sourceSchemaAt,
+  switchScope,
   type TargetKeyNode,
   type TargetKind,
   type TypeMismatchHint,

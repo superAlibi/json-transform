@@ -13,6 +13,7 @@ import {
   planSourceMapping,
   rootFieldOptions,
   sourceFieldsUnderScope,
+  switchScope,
   typeMismatchHint,
   writeNodeAt,
 } from "../src/editor.ts";
@@ -460,6 +461,85 @@ describe("document edits and execution", () => {
       undefined,
     );
     expect(next.keys?.shipping).toEqual({ from: "#/properties/addresses", keys: {} });
+  });
+
+  it("switches the scope of a mapped key by clearing its from", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: {
+        shipping: {
+          from: "#/properties/addresses",
+          keys: { line1: { scope: "#/properties/addresses/items", from: "#/properties/street" } },
+        },
+      },
+    };
+    const next = switchScope(sourceSchema, targetSchema, document, ["shipping", "line1"], "#");
+    expect(next.keys?.shipping).toEqual({ from: "#/properties/addresses", keys: {} });
+    expect(fitTransformDocument(sourceSchema, targetSchema, next).cleared).toEqual([]);
+  });
+
+  it("keeps the effect and moves it to the new scope", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: {
+        shipping: {
+          from: "#/properties/addresses",
+          keys: {
+            line1: {
+              scope: "#/properties/addresses/items",
+              from: "#/properties/street",
+              effect: [{ name: "numberToString", params: [] }],
+            },
+          },
+        },
+      },
+    };
+    const next = switchScope(sourceSchema, targetSchema, document, ["shipping", "line1"], "#");
+    expect(next.keys?.shipping?.keys?.line1).toEqual({
+      scope: "#",
+      effect: [{ name: "numberToString", params: [] }],
+    });
+  });
+
+  it("drops the item keys of an inner array node when its scope switches", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: {
+        shipments: {
+          from: "#/properties/orders",
+          keys: {
+            items: {
+              scope: "#/properties/orders/items",
+              from: "#/properties/lines",
+              keys: { code: { scope: "#/properties/lines/items", from: "#/properties/sku" } },
+            },
+          },
+        },
+      },
+    };
+    const next = switchScope(sourceSchema, targetSchema, document, ["shipments", "items"], "#");
+    expect(next.keys?.shipments).toEqual({ from: "#/properties/orders", keys: {} });
+  });
+
+  it("changes nothing when the scope stays the same", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: {
+        shipping: {
+          from: "#/properties/addresses",
+          keys: { line1: { scope: "#/properties/addresses/items", from: "#/properties/street" } },
+        },
+      },
+    };
+    expect(
+      switchScope(
+        sourceSchema,
+        targetSchema,
+        document,
+        ["shipping", "line1"],
+        "#/properties/addresses/items",
+      ),
+    ).toEqual(document);
   });
 });
 

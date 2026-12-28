@@ -3,7 +3,6 @@ import {
   allowedEffectNames,
   type EffectName,
   pointerLabel,
-  scopeCanExecute,
   scopeLabel,
   type TargetKeyNode,
 } from "@jse-transform/core";
@@ -44,10 +43,11 @@ const typeMismatch = computed(() => {
 const blocked = computed(() => context.value.blocked);
 
 const chosenScope = ref<string | undefined>(undefined);
+// A switch that removes the node must keep the chosen scope for the next pick.
 watch(
   () => docNode.value?.scope,
-  () => {
-    chosenScope.value = undefined;
+  (scope) => {
+    if (scope !== undefined) chosenScope.value = undefined;
   },
 );
 
@@ -69,7 +69,6 @@ const scopeOptions = computed<JstSelectMenuOption[]>(() =>
         : option.flatten
           ? "inner array (flatten)"
           : "array element",
-    disabled: Boolean(mapped.value && !scopeCanExecute(option.pointer, mapped.value)),
   })),
 );
 
@@ -145,10 +144,9 @@ function onDrop(event: DragEvent) {
 }
 
 function onScope(value: string) {
+  if (value === activeScope.value) return;
   chosenScope.value = value;
-  if (mapped.value && scopeCanExecute(value, mapped.value)) {
-    editor.map(keyPath.value, mapped.value, value);
-  }
+  editor.switchScope(keyPath.value, value);
 }
 
 function onFrom(pointer: string) {
