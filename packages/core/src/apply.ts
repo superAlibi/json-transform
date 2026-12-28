@@ -6,6 +6,7 @@ import {
 } from "@jse-editor/core";
 import { parseTransformDocument } from "./document.ts";
 import { fail } from "./error.ts";
+import { effectOperands, isFilterEffect } from "./filter.ts";
 import {
   concatScopeAndFrom,
   itemsPointerForArray,
@@ -20,6 +21,8 @@ import type {
   ApplyTransformOptions,
   EffectItem,
   EffectParam,
+  FilterBody,
+  FilterCondition,
   SourcePointer,
   TransformDocument,
   TransformNode,
@@ -186,7 +189,7 @@ function collectScopes(node: TransformNode, into: string[]): void {
   if (node.scope) into.push(node.scope);
   if (node.effect) {
     for (const item of node.effect) {
-      for (const param of item.params) {
+      for (const param of effectOperands(item)) {
         if (typeof param === "object" && param.scope) into.push(param.scope);
       }
     }
@@ -320,6 +323,7 @@ function applyScalarEffect(
   runtime: Runtime,
   field: string,
 ): unknown {
+  if (isFilterEffect(item)) return value;
   if (item.name === "upperCase" || item.name === "lowerCase") {
     const input =
       item.params.length === 0 ? value : evalParam(item.params[0] as EffectParam, runtime, field);
@@ -354,7 +358,28 @@ function applyScalarEffect(
   return value;
 }
 
+function evalCondition(condition: FilterCondition, runtime: Runtime, field: string): boolean {
+  const left = evalParam(condition.params[0] as EffectParam, runtime, field);
+  if (condition.name === "in" || condition.name === "notIn") {
+    const hit = condition.params.slice(1).some((constant) => constant === left);
+    return condition.name === "in" ? hit : !hit;
+  }
+  const right = evalParam(condition.params[1] as EffectParam, runtime, field);
+  return compareValues(condition.name, left, right, field);
+}
+
+function evalLogic<T>(name: "and" | "or", items: T[], test: (item: T) => boolean): boolean {
+  return name === "and" ? items.every(test) : items.some(test);
+}
+
+function keepByBody(body: FilterBody, runtime: Runtime, field: string): boolean {
+  return evalLogic(body.name, body.params, (group) =>
+    evalLogic(group.name, group.params, (condition) => evalCondition(condition, runtime, field)),
+  );
+}
+
 function keepFilteredItem(item: EffectItem, runtime: Runtime, field: string): boolean {
+  if (isFilterEffect(item)) return keepByBody(item.body, runtime, field);
   const params = item.params;
   if (params.length === 0) {
     fail("FILTER_REQUIRES_PARAMS", field, "source pointers and optional atomic constants");
@@ -384,7 +409,8 @@ function keepFilteredItem(item: EffectItem, runtime: Runtime, field: string): bo
 }
 
 function groupKeyOf(item: EffectItem, runtime: Runtime, field: string): string {
-  if (item.params.length !== 1) fail("GROUP_REQUIRES_ONE_PARAM", field, "one group key");
+  if (isFilterEffect(item) || item.params.length !== 1)
+    fail("GROUP_REQUIRES_ONE_PARAM", field, "one group key");
   const value = evalParam(item.params[0] as EffectParam, runtime, field);
   if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
     fail("GROUP_KEY_NOT_ATOMIC", field, "a string, number, or boolean group key");

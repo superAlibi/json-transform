@@ -64,7 +64,7 @@ const validateSource: ValidateSourceHook = async (source) => ({ ok: source !== n
 
 - 上面一行：左边源 schema（源字段树），右边映射编辑器（目标 key 树）。下面一行三栏：源 JSON、转换文档、转换结果。窄屏按同样顺序上下叠放。
 - 左侧源字段树可拖到右侧目标键上，也可在目标键上挑选 `from`。数组内部先选 `scope`，只列出类型兼容的字段。
-- 目标键顺着目标 schema 分层；`effect` 可增加并拖动排序。`filter` 只出现在数组节点上。
+- 目标键顺着目标 schema 分层；`effect` 可增加并拖动排序。`filter` 只出现在数组节点上，按条件组编辑：每行是「源字段 + 比较符 + 常量 / 枚举值 / 另一个源字段」，组内与组间都可选 `and` / `or`。
 - 切换目标 schema 后不再适配的映射会被清掉。
 - 预览显示执行器错误的原因（按当前语言翻译）、稳定错误码、字段与期望值。
 - **Edit source schema** / **Edit target schema** 才打开 `@jse-editor/vue-nuxt`。

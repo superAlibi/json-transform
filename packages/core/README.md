@@ -44,6 +44,30 @@ const output = await applyTransform(
 
 `filter` 只作用于数组节点本身。迭代内部的原子 key 不能使用 `filter`。
 
+`filter` 的条件写在 `body` 里：`body` 是若干条件组的 `and` / `or`，每组是若干条件的 `and` / `or`，组不嵌套。条件左边是源字段（`scope` + `from`），右边是常量或另一个源字段；`in` / `notIn` 只比常量（[ADR-0021](../../docs/adr/0021-filter-condition-groups.md)）：
+
+```json
+{
+  "name": "filter",
+  "body": {
+    "name": "and",
+    "params": [
+      {
+        "name": "and",
+        "params": [
+          {
+            "name": "eq",
+            "params": [{ "scope": "#/properties/addresses/items", "from": "#/properties/label" }, "home"]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+旧的 `params` 写法仍可执行，但已弃用。
+
 ## 错误码与国际化
 
 执行失败抛出 `TransformError`，带稳定错误码 `code` 与参数 `params`；`reason` 仍是英文原因，`field` / `expected` 不变。宿主可按错误码翻译：

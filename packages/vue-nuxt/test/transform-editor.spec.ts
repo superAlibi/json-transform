@@ -353,6 +353,140 @@ describe("TransformEditor", () => {
     expect(wrapper.find("[data-jst-key='shipping']").exists()).toBe(true);
   });
 
+  it("edits a filter as groups of condition rows and filters the result", async () => {
+    const filterSource = {
+      type: "object" as const,
+      properties: {
+        addresses: {
+          type: "array" as const,
+          items: {
+            type: "object" as const,
+            properties: {
+              street: { type: "string" as const },
+              label: { type: "string" as const, enum: ["home", "work"] },
+              zip: { type: "integer" as const },
+            },
+          },
+        },
+      },
+    };
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema: filterSource,
+        targetSchema,
+        sampleSource: {
+          addresses: [
+            { street: "A", label: "home", zip: 1 },
+            { street: "B", label: "work", zip: 2 },
+            { street: "C", label: "home", zip: 3 },
+          ],
+        },
+      },
+    });
+    const shipping = "[data-jst-key-item='shipping']";
+    await pickOption(wrapper, "[data-jst-key='shipping'] [data-jst-from-select]", "addresses");
+    await pickOption(wrapper, "[data-jst-key='shipping.line1'] [data-jst-from-select]", "street");
+    await wrapper.find("[data-jst-key='shipping'] [data-jst-effects-toggle]").trigger("click");
+    await pickOption(wrapper, `${shipping} [data-jst-add-effect]`, "filter");
+    expect(wrapper.findAll(`${shipping} [data-jst-condition]`)).toHaveLength(1);
+
+    await pickOption(
+      wrapper,
+      `${shipping} [data-jst-condition-left] [data-jst-operand-from]`,
+      "label",
+    );
+    await pickOption(wrapper, `${shipping} [data-jst-condition-value]`, "home");
+
+    await wrapper.find(`${shipping} [data-jst-add-group]`).trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll(`${shipping} [data-jst-filter-group]`)).toHaveLength(2);
+    const lefts = wrapper.findAll(`${shipping} [data-jst-condition-left] [data-jst-operand-from]`);
+    await lefts[1]?.find("button").trigger("click");
+    await lefts[1]
+      ?.findAll("li[role='option']")
+      .find((item) => item.text().startsWith("zip"))
+      ?.trigger("click");
+    await flushPromises();
+    const operators = wrapper.findAll(`${shipping} [data-jst-condition-operator]`);
+    await operators[1]?.find("button").trigger("click");
+    await operators[1]
+      ?.findAll("li[role='option']")
+      .find((item) => item.text().startsWith("≥"))
+      ?.trigger("click");
+    await flushPromises();
+    await wrapper.findAll(`${shipping} [data-jst-condition-value] input`)[0]?.setValue("2");
+    await flushPromises();
+
+    const document = JSON.parse(wrapper.find("[data-jst-document]").text());
+    const items = "#/properties/addresses/items";
+    expect(document.keys.shipping.effect).toEqual([
+      {
+        name: "filter",
+        body: {
+          name: "and",
+          params: [
+            {
+              name: "and",
+              params: [
+                { name: "eq", params: [{ scope: items, from: "#/properties/label" }, "home"] },
+              ],
+            },
+            {
+              name: "and",
+              params: [{ name: "gte", params: [{ scope: items, from: "#/properties/zip" }, 2] }],
+            },
+          ],
+        },
+      },
+    ]);
+    await pickOption(wrapper, `${shipping} [data-jst-body-logic]`, "or");
+    expect(JSON.parse(wrapper.find("[data-jst-preview-output]").text())).toEqual({
+      shipping: [{ line1: "A" }, { line1: "B" }, { line1: "C" }],
+    });
+    await pickOption(wrapper, `${shipping} [data-jst-body-logic]`, "and");
+    expect(JSON.parse(wrapper.find("[data-jst-preview-output]").text())).toEqual({
+      shipping: [{ line1: "C" }],
+    });
+
+    await wrapper.findAll(`${shipping} [data-jst-remove-condition]`)[1]?.trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll(`${shipping} [data-jst-filter-group]`)).toHaveLength(1);
+    await wrapper.find(`${shipping} [data-jst-remove-condition]`).trigger("click");
+    await flushPromises();
+    expect(
+      JSON.parse(wrapper.find("[data-jst-document]").text()).keys.shipping.effect,
+    ).toBeUndefined();
+  });
+
+  it("shows a deprecated filter with a note and converts it", async () => {
+    const items = "#/properties/addresses/items";
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        transform: {
+          kind: "transform",
+          version: 1,
+          keys: {
+            shipping: {
+              from: "#/properties/addresses",
+              effect: [
+                { name: "filter", params: [{ scope: items, from: "#/properties/street" }, "A"] },
+              ],
+            },
+          },
+        },
+      },
+    });
+    await wrapper.find("[data-jst-key='shipping'] [data-jst-effects-toggle]").trigger("click");
+    const shipping = "[data-jst-key-item='shipping']";
+    expect(wrapper.find(`${shipping} [data-jst-legacy-filter]`).text()).toContain("old param list");
+    await wrapper.find(`${shipping} [data-jst-convert-filter]`).trigger("click");
+    await flushPromises();
+    expect(wrapper.find(`${shipping} [data-jst-legacy-filter]`).exists()).toBe(false);
+    expect(wrapper.findAll(`${shipping} [data-jst-condition]`)).toHaveLength(1);
+  });
+
   it("surfaces executor errors in the preview", async () => {
     const wrapper = mount(TransformEditor, {
       props: {
