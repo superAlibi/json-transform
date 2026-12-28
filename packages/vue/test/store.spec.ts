@@ -142,6 +142,56 @@ describe("drag and pick interaction", () => {
       "upperCase",
     ]);
   });
+
+  it("adds a body-form filter, edits its body, and removes it with its last group", () => {
+    const { store, editor } = setup();
+    editor.map(["shipping"], "#/properties/addresses");
+    editor.addEffect(["shipping"], "filter");
+    const street = { scope: "#/properties/addresses/items", from: "#/properties/street" };
+    expect(store.document.value.keys?.shipping?.effect).toEqual([
+      {
+        name: "filter",
+        body: {
+          name: "and",
+          params: [{ name: "and", params: [{ name: "eq", params: [street, ""] }] }],
+        },
+      },
+    ]);
+    const body = {
+      name: "or" as const,
+      params: [{ name: "and" as const, params: [{ name: "neq" as const, params: [street, "x"] }] }],
+    };
+    editor.setFilterBody(["shipping"], 0, body);
+    editor.setEffectParams(["shipping"], 0, ["ignored"]);
+    expect(store.document.value.keys?.shipping?.effect).toEqual([{ name: "filter", body }]);
+    editor.setFilterBody(["shipping"], 0, undefined);
+    expect(store.document.value.keys?.shipping?.effect).toBeUndefined();
+  });
+
+  it("converts a deprecated source-and-constant filter", () => {
+    const street = { scope: "#/properties/addresses/items", from: "#/properties/street" };
+    const { store, editor } = setup({
+      kind: "transform",
+      version: 1,
+      keys: {
+        shipping: {
+          from: "#/properties/addresses",
+          effect: [{ name: "filter", params: [street, "A"] }],
+        },
+      },
+    });
+    expect(editor.convertLegacyFilter(["shipping"], 0)).toBe(true);
+    expect(store.document.value.keys?.shipping?.effect).toEqual([
+      {
+        name: "filter",
+        body: {
+          name: "and",
+          params: [{ name: "and", params: [{ name: "eq", params: [street, "A"] }] }],
+        },
+      },
+    ]);
+    expect(editor.convertLegacyFilter(["shipping"], 0)).toBe(false);
+  });
 });
 
 describe("target schema switch", () => {

@@ -1,9 +1,17 @@
 import { fail } from "./error.ts";
+import { cloneEffectItem } from "./filter.ts";
 import {
+  COMPARISON_OPERATORS,
+  type ComparisonOperator,
   EFFECT_NAMES,
   type EffectItem,
   type EffectName,
   type EffectParam,
+  type FilterBody,
+  type FilterCondition,
+  type FilterGroup,
+  LOGIC_OPERATORS,
+  type LogicOperator,
   TRANSFORM_DOCUMENT_KIND,
   TRANSFORM_DOCUMENT_VERSION,
   type TransformDocument,
@@ -12,9 +20,12 @@ import {
 
 const ROOT_KEYS = new Set(["kind", "version", "keys"]);
 const NODE_KEYS = new Set(["from", "scope", "keys", "effect"]);
-const EFFECT_KEYS = new Set(["name", "params"]);
+const EFFECT_KEYS = new Set(["name", "params", "body"]);
+const CALL_KEYS = new Set(["name", "params"]);
 const POINTER_KEYS = new Set(["from", "scope"]);
 const EFFECT_NAME_SET = new Set<string>(EFFECT_NAMES);
+const COMPARISON_SET = new Set<string>(COMPARISON_OPERATORS);
+const LOGIC_SET = new Set<string>(LOGIC_OPERATORS);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -45,17 +56,99 @@ function parsePointerParam(value: unknown, field: string): EffectParam {
     : { from: value.from, scope: value.scope };
 }
 
+function callNode(value: unknown, field: string): { name: unknown; params: unknown[] } | undefined {
+  if (!isPlainObject(value)) return undefined;
+  for (const key of Object.keys(value)) {
+    if (!CALL_KEYS.has(key)) {
+      fail("UNKNOWN_CONDITION_KEY", `${field}.${key}`, "name and params");
+    }
+  }
+  if (!Array.isArray(value.params)) return undefined;
+  return { name: value.name, params: value.params };
+}
+
+function parseCondition(value: unknown, field: string): FilterCondition {
+  if (isPlainObject(value) && typeof value.name === "string" && LOGIC_SET.has(value.name)) {
+    fail("FILTER_GROUP_NESTED", field, "a condition; groups do not nest");
+  }
+  const node = callNode(value, field);
+  if (!node || typeof node.name !== "string" || !COMPARISON_SET.has(node.name)) {
+    fail("UNSUPPORTED_CONDITION", field, COMPARISON_OPERATORS.join(", "));
+  }
+  const name = node.name as ComparisonOperator;
+  const params = node.params.map((param, index) =>
+    parsePointerParam(param, `${field}.params[${index}]`),
+  );
+  if (typeof params[0] !== "object") {
+    fail("CONDITION_LEFT_NOT_SOURCE", `${field}.params[0]`, "a source operand with scope and from");
+  }
+  if (name === "in" || name === "notIn") {
+    if (params.length < 2) {
+      fail("CONDITION_PARAM_COUNT", field, "a source and one or more constants", { name });
+    }
+    params.slice(1).forEach((param, index) => {
+      if (typeof param === "object") {
+        fail("CONDITION_RIGHT_NOT_CONSTANT", `${field}.params[${index + 1}]`, "a constant", {
+          name,
+        });
+      }
+    });
+  } else if (params.length !== 2) {
+    fail("CONDITION_PARAM_COUNT", field, "a source and one constant or source", { name });
+  }
+  return { name, params };
+}
+
+function parseFilterGroup(value: unknown, field: string): FilterGroup {
+  const node = callNode(value, field);
+  if (!node || typeof node.name !== "string" || !LOGIC_SET.has(node.name)) {
+    fail("FILTER_GROUP_INVALID", field, 'a group { name: "and" | "or", params: [...] }');
+  }
+  if (node.params.length === 0) {
+    fail("FILTER_GROUP_EMPTY", field, "one or more conditions");
+  }
+  return {
+    name: node.name as LogicOperator,
+    params: node.params.map((condition, index) =>
+      parseCondition(condition, `${field}.params[${index}]`),
+    ),
+  };
+}
+
+function parseFilterBody(value: unknown, field: string): FilterBody {
+  const node = callNode(value, field);
+  if (!node || typeof node.name !== "string" || !LOGIC_SET.has(node.name)) {
+    fail("FILTER_BODY_INVALID", field, 'a body { name: "and" | "or", params: [groups] }');
+  }
+  if (node.params.length === 0) {
+    fail("FILTER_BODY_EMPTY", field, "one or more condition groups");
+  }
+  return {
+    name: node.name as LogicOperator,
+    params: node.params.map((group, index) => parseFilterGroup(group, `${field}.params[${index}]`)),
+  };
+}
+
 function parseEffectItem(value: unknown, field: string): EffectItem {
   if (!isPlainObject(value)) {
     fail("INVALID_EFFECT_ITEM", field, "an object with name and params");
   }
   for (const key of Object.keys(value)) {
     if (!EFFECT_KEYS.has(key)) {
-      fail("UNKNOWN_EFFECT_ITEM_KEY", `${field}.${key}`, "name and params");
+      fail("UNKNOWN_EFFECT_ITEM_KEY", `${field}.${key}`, "name and params, or a filter body");
     }
   }
   if (typeof value.name !== "string" || !EFFECT_NAME_SET.has(value.name)) {
     fail("UNSUPPORTED_EFFECT", field, EFFECT_NAMES.join(", "));
+  }
+  if (value.body !== undefined) {
+    if (value.name !== "filter") {
+      fail("BODY_ONLY_ON_FILTER", `${field}.body`, "params", { name: value.name });
+    }
+    if (value.params !== undefined) {
+      fail("FILTER_BODY_WITH_PARAMS", field, "either body or params");
+    }
+    return { name: "filter", body: parseFilterBody(value.body, `${field}.body`) };
   }
   if (!Array.isArray(value.params)) {
     fail("EFFECT_PARAMS_NOT_ARRAY", field, "a params array");
@@ -151,12 +244,7 @@ function cloneNode(node: TransformNode): TransformNode {
       next.keys[name] = cloneNode(child);
     }
   }
-  if (node.effect) {
-    next.effect = node.effect.map((item) => ({
-      name: item.name,
-      params: item.params.map((param) => (typeof param === "object" ? { ...param } : param)),
-    }));
-  }
+  if (node.effect) next.effect = node.effect.map(cloneEffectItem);
   return next;
 }
 

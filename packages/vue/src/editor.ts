@@ -3,15 +3,19 @@ import {
   buildSourceFieldTree,
   buildTargetKeyTree,
   createEffectItem,
+  createFilterEffect,
   type EffectItem,
   type EffectName,
   type EffectParam,
+  type FilterBody,
   fitTransformDocument,
+  isFilterEffect,
   type JSONSchema,
   type KeyContext,
   type KeyPath,
   keyContext,
   type LocalizedMessage,
+  legacyFilterToBody,
   type MappingIssue,
   markedFieldOptions,
   moveItem,
@@ -98,7 +102,12 @@ export interface TransformEditor {
   addEffect(keyPath: KeyPath, name: EffectName): void;
   removeEffect(keyPath: KeyPath, index: number): void;
   moveEffect(keyPath: KeyPath, from: number, to: number): void;
+  /** Ignored on a body-form filter; use `setFilterBody`. */
   setEffectParams(keyPath: KeyPath, index: number, params: EffectParam[]): void;
+  /** Replace a filter's body; `undefined` removes the filter. */
+  setFilterBody(keyPath: KeyPath, index: number, body: FilterBody | undefined): void;
+  /** Turn a deprecated `[source, constant]` filter into an `eq` condition. */
+  convertLegacyFilter(keyPath: KeyPath, index: number): boolean;
   declareKeys(): void;
   resetToCopy(): void;
   autoMap(): void;
@@ -220,13 +229,23 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
       commit(setArrayMode(document.value, keyPath, mode));
     },
     addEffect(keyPath, name) {
+      let item: EffectItem = createEffectItem(name);
+      if (name === "filter") {
+        const ctx = context(keyPath, true);
+        const filter = createFilterEffect(options.sourceSchema(), ctx);
+        if (!filter) {
+          lastRejectionMessage.value = ctx.blockedMessage ?? { key: "filter.noField" };
+          return;
+        }
+        item = filter;
+      }
       if (!nodeAt(document.value, keyPath)) {
         const ctx = context(keyPath);
         if (ctx.blockedMessage) {
           lastRejectionMessage.value = ctx.blockedMessage;
           return;
         }
-        const node: TransformNode = { effect: [createEffectItem(name)] };
+        const node: TransformNode = { effect: [item] };
         if (ctx.iterating && ctx.defaultScope) node.scope = ctx.defaultScope;
         commit(
           writeNodeAt(
@@ -239,7 +258,7 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
         );
         return;
       }
-      editEffect(keyPath, (effect) => [...effect, createEffectItem(name)]);
+      editEffect(keyPath, (effect) => [...effect, item]);
     },
     removeEffect(keyPath, index) {
       editEffect(keyPath, (effect) => effect.filter((_, position) => position !== index));
@@ -249,8 +268,31 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
     },
     setEffectParams(keyPath, index, params) {
       editEffect(keyPath, (effect) =>
-        effect.map((item, position) => (position === index ? { ...item, params } : item)),
+        effect.map((item, position) =>
+          position === index && !isFilterEffect(item) ? { ...item, params } : item,
+        ),
       );
+    },
+    setFilterBody(keyPath, index, body) {
+      editEffect(keyPath, (effect) =>
+        body
+          ? effect.map((item, position) =>
+              position === index ? { name: "filter" as const, body } : item,
+            )
+          : effect.filter((_, position) => position !== index),
+      );
+    },
+    convertLegacyFilter(keyPath, index) {
+      const item = nodeAt(document.value, keyPath)?.effect?.[index];
+      if (!item || item.name !== "filter" || isFilterEffect(item)) return false;
+      const body = legacyFilterToBody(item.params);
+      if (!body) return false;
+      editEffect(keyPath, (effect) =>
+        effect.map((current, position) =>
+          position === index ? { name: "filter" as const, body } : current,
+        ),
+      );
+      return true;
     },
     declareKeys() {
       commit({ ...document.value, keys: document.value.keys ?? {} });

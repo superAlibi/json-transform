@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)), [ADR-0017](../adr/0017-mark-type-mismatch-in-root-from-list.md), [ADR-0018](../adr/0018-switch-scope-clears-from.md), [ADR-0019](../adr/0019-iteration-from-list-without-type-match.md), and [ADR-0020](../adr/0020-i18n-external-control.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)), [ADR-0017](../adr/0017-mark-type-mismatch-in-root-from-list.md), [ADR-0018](../adr/0018-switch-scope-clears-from.md), [ADR-0019](../adr/0019-iteration-from-list-without-type-match.md), [ADR-0020](../adr/0020-i18n-external-control.md), and [ADR-0021](../adr/0021-filter-condition-groups.md).
 
 ## Packages
 
@@ -25,8 +25,17 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 13. `effect` MUST be an ordered list. The user MUST be able to add items and reorder them by drag.
 14. Params MUST be either `scope` + `from` picked from the editor lists, or an atomic constant.
 15. `filter` MUST be offered only on target array nodes. It MUST NOT be offered on an atomic key inside an iteration.
+15a. A new `filter` MUST be written in the body form ([ADR-0021](../adr/0021-filter-condition-groups.md)) and edited as groups of condition rows:
+    - A condition row MUST read as one unit: a source field (scope + `from` from the key's interior scope list, atomic fields only), a comparison operator, and a right side.
+    - The operators offered MUST fit the source field's type.
+    - The right side MUST be a typed constant, a choice from the source field's `enum` / `oneOf` + `const` / `anyOf` + `const` / `const` / boolean values (several for `in` / `notIn`), or, for `eq` … `lte`, another source field of a comparable type.
+    - A constant that is no longer among the field's choices MUST be marked, not cleared.
+    - The user MUST be able to add and remove conditions and groups, choose `and` / `or` in each group, and choose `and` / `or` between groups.
+    - Groups MUST NOT nest.
+    - Removing the last condition of a group MUST remove the group. Removing the last group MUST remove the `filter`.
+15b. An old `params` filter MUST NOT be rewritten on load. The editor MUST show it with a note, and MUST offer to convert it when it is a source paired with a constant.
 16. `group` key values MUST be offered as choices when the key field is an enum or `oneOf` with `const`, and typed by hand for a plain string. These values are not stored in the document.
-17. The editor MUST NOT offer a way to hand a comparison result to a later `filter`.
+17. The editor MUST NOT offer a way to hand a comparison effect's result to a later `filter`; comparisons for a filter go in its body (rule 15a).
 
 ## Target schema
 

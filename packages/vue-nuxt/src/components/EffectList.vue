@@ -3,11 +3,14 @@ import {
   type AtomicValue,
   allowedEffectNames,
   atomicFieldOptions,
+  type EffectItem,
   type EffectName,
   type EffectParam,
   groupKeyChoices,
   isComparison,
+  isFilterEffect,
   type KeyPath,
+  legacyFilterToBody,
   relativeFrom,
   sourcePointerOf,
   sourceSchemaAt,
@@ -16,6 +19,7 @@ import {
 import { useTransformEditor, useTransformI18n } from "@jse-transform/vue";
 import { computed, ref } from "vue";
 import EffectParamEditor from "./EffectParamEditor.vue";
+import FilterBodyEditor from "./FilterBodyEditor.vue";
 import JstBadge from "./ui/JstBadge.vue";
 import JstButton from "./ui/JstButton.vue";
 import JstInput from "./ui/JstInput.vue";
@@ -53,10 +57,21 @@ const addOptions = computed<JstSelectMenuOption[]>(() =>
 );
 
 function paramLimit(name: EffectName): number {
-  if (name === "filter") return Number.POSITIVE_INFINITY;
   if (name === "group") return 1;
   if (isComparison(name)) return 2;
   return 1;
+}
+
+function paramsOf(item: EffectItem | undefined): EffectParam[] {
+  return item && !isFilterEffect(item) ? item.params : [];
+}
+
+function isLegacyFilter(item: EffectItem): boolean {
+  return item.name === "filter" && !isFilterEffect(item);
+}
+
+function canConvert(item: EffectItem): boolean {
+  return legacyFilterToBody(paramsOf(item)) !== undefined;
 }
 
 function setParams(index: number, params: EffectParam[]) {
@@ -71,15 +86,15 @@ function addSourceParam(index: number) {
   const param: EffectParam = scope
     ? { scope, from: relativeFrom(scope, first.pointer) }
     : { from: first.pointer };
-  setParams(index, [...(effects.value[index]?.params ?? []), param]);
+  setParams(index, [...paramsOf(effects.value[index]), param]);
 }
 
 function addConstantParam(index: number) {
-  setParams(index, [...(effects.value[index]?.params ?? []), ""]);
+  setParams(index, [...paramsOf(effects.value[index]), ""]);
 }
 
 function updateParam(index: number, position: number, param: EffectParam) {
-  const params = [...(effects.value[index]?.params ?? [])];
+  const params = [...paramsOf(effects.value[index])];
   params[position] = param;
   setParams(index, params);
 }
@@ -87,12 +102,12 @@ function updateParam(index: number, position: number, param: EffectParam) {
 function removeParam(index: number, position: number) {
   setParams(
     index,
-    (effects.value[index]?.params ?? []).filter((_, current) => current !== position),
+    paramsOf(effects.value[index]).filter((_, current) => current !== position),
   );
 }
 
 function groupChoices(index: number) {
-  const param = effects.value[index]?.params[0];
+  const param = paramsOf(effects.value[index])[0];
   if (!param || typeof param !== "object") return { mode: "none" as const };
   const pointer = sourcePointerOf(param, paramContext.value.iterating);
   return groupKeyChoices(pointer ? sourceSchemaAt(editor.sourceSchema(), pointer) : undefined);
@@ -179,62 +194,83 @@ function onDrop(event: DragEvent, index: number) {
             ×
           </JstButton>
         </div>
-        <p v-if="item.params.length === 0 && !isComparison(item.name) && item.name !== 'filter' && item.name !== 'group'" class="jst-hint">
-          {{ t("effect.appliesToValue") }}
-        </p>
-        <EffectParamEditor
-          v-for="(param, position) in item.params"
-          :key="position"
-          :param="param"
-          :index="position"
+        <FilterBodyEditor
+          v-if="isFilterEffect(item)"
+          :body="item.body"
           :context="paramContext"
-          @update="updateParam(index, position, $event)"
-          @remove="removeParam(index, position)"
+          @update="editor.setFilterBody(keyPath, index, $event)"
         />
-        <p v-if="context.blockedMessage" class="jst-hint">
-          {{ t("effect.blockedParams", { reason: context.blockedMessage }) }}
-        </p>
-        <div
-          v-else-if="item.params.length < paramLimit(item.name)"
-          class="jst-effect-actions"
-        >
-          <JstButton variant="ghost" data-jst-add-source-param @click="addSourceParam(index)">
-            {{ t("effect.addSourceParam") }}
-          </JstButton>
-          <JstButton
-            v-if="item.name !== 'group'"
-            variant="ghost"
-            data-jst-add-constant-param
-            @click="addConstantParam(index)"
-          >
-            {{ t("effect.addConstant") }}
-          </JstButton>
-        </div>
-        <div v-if="item.name === 'group'" class="jst-group-keys" data-jst-group-keys>
-          <template v-if="groupChoices(index).mode === 'choices'">
-            <span class="jst-param-label">{{ t("effect.keyChoices") }}</span>
-            <JstBadge
-              v-for="value in groupChoiceValues(index)"
-              :key="String(value)"
-              data-variant="neutral"
+        <template v-else>
+          <p v-if="paramsOf(item).length === 0 && !isComparison(item.name) && item.name !== 'filter' && item.name !== 'group'" class="jst-hint">
+            {{ t("effect.appliesToValue") }}
+          </p>
+          <div v-if="isLegacyFilter(item)" class="jst-filter-legacy" data-jst-legacy-filter>
+            <span class="jst-hint">
+              {{ t(canConvert(item) ? "filter.legacy" : "filter.legacyTruthy") }}
+            </span>
+            <JstButton
+              v-if="canConvert(item)"
+              variant="ghost"
+              data-jst-convert-filter
+              @click="editor.convertLegacyFilter(keyPath, index)"
             >
-              {{ value }}
-            </JstBadge>
-          </template>
-          <template v-else-if="groupChoices(index).mode === 'typed'">
-            <span class="jst-param-label">{{ t("effect.keyValues") }}</span>
-            <JstBadge v-for="value in typedGroupKeys" :key="value" data-variant="neutral">
-              {{ value }}
-            </JstBadge>
-            <JstInput
-              v-model="typedGroupKey"
-              :placeholder="t('effect.typeKeyValue')"
-              data-jst-group-key-input
-              @keydown.enter.prevent="addTypedGroupKey"
-            />
-          </template>
-          <span class="jst-hint">{{ t("effect.groupKeysNote") }}</span>
-        </div>
+              {{ t("filter.convert") }}
+            </JstButton>
+          </div>
+          <EffectParamEditor
+            v-for="(param, position) in paramsOf(item)"
+            :key="position"
+            :param="param"
+            :index="position"
+            :context="paramContext"
+            @update="updateParam(index, position, $event)"
+            @remove="removeParam(index, position)"
+          />
+          <p v-if="context.blockedMessage" class="jst-hint">
+            {{ t("effect.blockedParams", { reason: context.blockedMessage }) }}
+          </p>
+          <div
+            v-else-if="!isLegacyFilter(item) && paramsOf(item).length < paramLimit(item.name)"
+            class="jst-effect-actions"
+          >
+            <JstButton variant="ghost" data-jst-add-source-param @click="addSourceParam(index)">
+              {{ t("effect.addSourceParam") }}
+            </JstButton>
+            <JstButton
+              v-if="item.name !== 'group'"
+              variant="ghost"
+              data-jst-add-constant-param
+              @click="addConstantParam(index)"
+            >
+              {{ t("effect.addConstant") }}
+            </JstButton>
+          </div>
+          <div v-if="item.name === 'group'" class="jst-group-keys" data-jst-group-keys>
+            <template v-if="groupChoices(index).mode === 'choices'">
+              <span class="jst-param-label">{{ t("effect.keyChoices") }}</span>
+              <JstBadge
+                v-for="value in groupChoiceValues(index)"
+                :key="String(value)"
+                data-variant="neutral"
+              >
+                {{ value }}
+              </JstBadge>
+            </template>
+            <template v-else-if="groupChoices(index).mode === 'typed'">
+              <span class="jst-param-label">{{ t("effect.keyValues") }}</span>
+              <JstBadge v-for="value in typedGroupKeys" :key="value" data-variant="neutral">
+                {{ value }}
+              </JstBadge>
+              <JstInput
+                v-model="typedGroupKey"
+                :placeholder="t('effect.typeKeyValue')"
+                data-jst-group-key-input
+                @keydown.enter.prevent="addTypedGroupKey"
+              />
+            </template>
+            <span class="jst-hint">{{ t("effect.groupKeysNote") }}</span>
+          </div>
+        </template>
       </li>
     </ol>
     <div class="jst-effect-add">

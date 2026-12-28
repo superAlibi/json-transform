@@ -42,10 +42,48 @@ export const EFFECT_NAMES = [
 
 export type EffectName = (typeof EFFECT_NAMES)[number];
 
-export interface EffectItem {
+/** An effect called with a flat param list. */
+export interface EffectCall {
   name: EffectName;
   params: EffectParam[];
 }
+
+export const COMPARISON_OPERATORS = ["eq", "neq", "gt", "gte", "lt", "lte", "in", "notIn"] as const;
+
+export type ComparisonOperator = (typeof COMPARISON_OPERATORS)[number];
+
+export const LOGIC_OPERATORS = ["and", "or"] as const;
+
+export type LogicOperator = (typeof LOGIC_OPERATORS)[number];
+
+/**
+ * `{ name, params: [left, right, ...] }`. `left` is a source operand; `right` is
+ * a constant or, for `eq` … `lte`, another source operand; `in` / `notIn` take
+ * one or more constants.
+ */
+export interface FilterCondition {
+  name: ComparisonOperator;
+  params: EffectParam[];
+}
+
+/** One level only: a group holds conditions, never another group. */
+export interface FilterGroup {
+  name: LogicOperator;
+  params: FilterCondition[];
+}
+
+export interface FilterBody {
+  name: LogicOperator;
+  params: FilterGroup[];
+}
+
+/** A `filter` whose condition is a boolean body evaluated for each element. */
+export interface FilterEffect {
+  name: "filter";
+  body: FilterBody;
+}
+
+export type EffectItem = EffectCall | FilterEffect;
 
 export interface TransformNode {
   from?: string;

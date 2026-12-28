@@ -6,6 +6,16 @@ import {
   type JSONSchema,
 } from "@jse-editor/core";
 import { cloneTransformDocument } from "./document.ts";
+import {
+  cloneEffectItem,
+  constantChoices,
+  constantFitsType,
+  defaultConstant,
+  effectOperands,
+  isListOperator,
+  operatorsForType,
+  typesComparable,
+} from "./filter.ts";
 import { translateEnglish } from "./i18n/resolve.ts";
 import type { LocalizedMessage, MessageKey, MessageParams, Translator } from "./i18n/types.ts";
 import { formatPath } from "./path.ts";
@@ -21,9 +31,13 @@ import { resolveSchemaAtPath } from "./schemaWalk.ts";
 import { type MappingNodeType, mappingTypesCompatible, schemaNodeType } from "./typeCompat.ts";
 import type {
   AtomicValue,
+  ComparisonOperator,
+  EffectCall,
   EffectItem,
   EffectName,
   EffectParam,
+  FilterCondition,
+  FilterEffect,
   SchemaPath,
   SourcePointer,
   TransformDocument,
@@ -554,7 +568,7 @@ export function keyContext(
       if (node === own) return;
       if (node.scope) siblingScopes.push(node.scope);
       for (const item of node.effect ?? []) {
-        for (const param of item.params) {
+        for (const param of effectOperands(item)) {
           if (typeof param === "object" && param.scope) siblingScopes.push(param.scope);
         }
       }
@@ -904,12 +918,7 @@ export function planSourceMapping(
   return { ok: true, node: next };
 }
 
-function cloneEffect(item: EffectItem): EffectItem {
-  return {
-    name: item.name,
-    params: item.params.map((param) => (typeof param === "object" ? { ...param } : param)),
-  };
-}
+const cloneEffect = cloneEffectItem;
 
 /**
  * Write a node at a key path. Missing object ancestors become `keys`
@@ -1044,8 +1053,136 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-export function createEffectItem(name: EffectName): EffectItem {
+export function createEffectItem(name: EffectName): EffectCall {
   return { name, params: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Filter conditions
+
+/** Type of the source field a condition operand reads, inside the filter's iteration. */
+export function operandType(
+  sourceSchema: JSONSchema,
+  operand: EffectParam | undefined,
+): MappingNodeType | undefined {
+  if (!operand || typeof operand !== "object") return undefined;
+  const pointer = sourcePointerOf(operand, true);
+  const schema = pointer ? sourceSchemaAt(sourceSchema, pointer) : undefined;
+  return schema ? schemaNodeType(schema) : undefined;
+}
+
+/** Schema of the field a condition's left operand reads. */
+export function conditionFieldSchema(
+  sourceSchema: JSONSchema,
+  condition: FilterCondition,
+): JSONSchema | undefined {
+  const left = condition.params[0];
+  if (!left || typeof left !== "object") return undefined;
+  const pointer = sourcePointerOf(left, true);
+  return pointer ? sourceSchemaAt(sourceSchema, pointer) : undefined;
+}
+
+function sourceOperand(scope: string, pointer: string): SourcePointer {
+  return { scope, from: relativeFrom(scope, pointer) };
+}
+
+/**
+ * A first condition for a filter on this key: the first atomic field of the
+ * key's default scope, `eq`, and a constant of the field's type. `undefined`
+ * when the scope reads no atomic field.
+ */
+export function createFilterCondition(
+  sourceSchema: JSONSchema,
+  context: KeyContext,
+): FilterCondition | undefined {
+  const scope = context.defaultScope;
+  if (!scope) return undefined;
+  const first = atomicFieldOptions(sourceSchema, scope)[0];
+  if (!first) return undefined;
+  return {
+    name: "eq",
+    params: [sourceOperand(scope, first.pointer), defaultConstant(first.schema)],
+  };
+}
+
+/** A body-form filter with one `and` group holding a first condition. */
+export function createFilterEffect(
+  sourceSchema: JSONSchema,
+  context: KeyContext,
+): FilterEffect | undefined {
+  const condition = createFilterCondition(sourceSchema, context);
+  if (!condition) return undefined;
+  return { name: "filter", body: { name: "and", params: [{ name: "and", params: [condition] }] } };
+}
+
+function rightFor(
+  operator: ComparisonOperator,
+  schema: JSONSchema | undefined,
+  previous: EffectParam[],
+  type: MappingNodeType | undefined,
+): EffectParam[] {
+  const constants = previous.filter(
+    (param): param is AtomicValue => typeof param !== "object" && constantFitsType(param, type),
+  );
+  if (isListOperator(operator)) {
+    return constants.length > 0 ? constants : [defaultConstant(schema)];
+  }
+  const first = previous[0];
+  if (first !== undefined && typeof first === "object") return [first];
+  return [constants[0] ?? defaultConstant(schema)];
+}
+
+/**
+ * Point a condition at another source field. The operator stays when it fits
+ * the new field's type; constants of the right type stay; a source on the
+ * right stays when its type is still comparable.
+ */
+export function conditionWithLeft(
+  sourceSchema: JSONSchema,
+  condition: FilterCondition,
+  left: SourcePointer,
+): FilterCondition {
+  const pointer = sourcePointerOf(left, true);
+  const schema = pointer ? sourceSchemaAt(sourceSchema, pointer) : undefined;
+  const type = schema ? schemaNodeType(schema) : undefined;
+  const operators = operatorsForType(type);
+  const name = operators.includes(condition.name) ? condition.name : "eq";
+  const choices = constantChoices(schema);
+  const previous = condition.params.slice(1).filter((param) => {
+    if (typeof param !== "object") {
+      return !choices || choices.some((choice) => choice.value === param);
+    }
+    return typesComparable(type, operandType(sourceSchema, param));
+  });
+  return { name, params: [{ ...left }, ...rightFor(name, schema, previous, type)] };
+}
+
+/** Change the operator, keeping the right side where it still fits. */
+export function conditionWithOperator(
+  sourceSchema: JSONSchema,
+  condition: FilterCondition,
+  operator: ComparisonOperator,
+): FilterCondition {
+  const left = condition.params[0];
+  if (!left || typeof left !== "object") return { ...condition, name: operator };
+  const schema = conditionFieldSchema(sourceSchema, condition);
+  const type = schema ? schemaNodeType(schema) : undefined;
+  return {
+    name: operator,
+    params: [{ ...left }, ...rightFor(operator, schema, condition.params.slice(1), type)],
+  };
+}
+
+/** Fields under `scope` that the condition's left field can be compared with. */
+export function comparableFieldOptions(
+  sourceSchema: JSONSchema,
+  condition: FilterCondition,
+  scope: string,
+): SourceFieldOption[] {
+  const type = operandType(sourceSchema, condition.params[0]);
+  return atomicFieldOptions(sourceSchema, scope).filter((option) =>
+    typesComparable(type, option.type),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -1080,7 +1217,7 @@ export function fitTransformDocument(
     options: ScopeOption[],
   ): LocalizedMessage | undefined => {
     for (const item of effect ?? []) {
-      for (const param of item.params) {
+      for (const param of effectOperands(item)) {
         if (typeof param !== "object") continue;
         const pointer = sourcePointerOf(param, iterating);
         const name = item.name;

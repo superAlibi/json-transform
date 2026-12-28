@@ -1,6 +1,6 @@
 # Spec: Transform document and executor
 
-RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0010](../adr/0010-executor-schemas-and-missing-values.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), and [ADR-0015](../adr/0015-type-check-after-effect-conversion.md).
+RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-document.md), [ADR-0007](../adr/0007-source-array-field-needs-target-array.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0010](../adr/0010-executor-schemas-and-missing-values.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), and [ADR-0021](../adr/0021-filter-condition-groups.md).
 
 ## Document
 
@@ -33,13 +33,24 @@ RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-d
 ## Types and effects
 
 20. Ordinary mapping MUST accept only compatible types: `string` with `string`, `number` with `number`, `integer` with `integer` or `number`, `boolean` with `boolean`, `object` with `object`, and `array` with `array`. `number` onto `integer` MUST fail. There MUST be no implicit coercion.
-21. `effect` MUST be a list of `{ name, params }` run in order. Allowed names are `filter`, `group`, `upperCase`, `lowerCase`, `numberToString`, `parseNumber`, `eq`, `neq`, `gt`, `gte`, `lt`, and `lte`. Any other name MUST fail.
+21. `effect` MUST be a list of `{ name, params }` items run in order, except that a `filter` MAY instead be `{ name: "filter", body }` (rule 25). Allowed names are `filter`, `group`, `upperCase`, `lowerCase`, `numberToString`, `parseNumber`, `eq`, `neq`, `gt`, `gte`, `lt`, and `lte`. Any other name MUST fail. A `body` on another effect, or a `filter` with both `body` and `params`, MUST fail.
 22. An effect param MUST be an atomic constant (`string`, `number`, or `boolean`) or a source pointer object using the same `from` / `scope` rules as a node.
 23. After a conversion function, the converted value MUST be compared with the target schema node instead of the source type. `filter` and `group` are not conversions, so a node with only those effects keeps the check of item 20 (ADR-0015).
 24. `filter` MUST apply only to an array node itself. An atomic key inside an iteration MUST NOT use the `filter` effect. The executor MUST reject such a document with a clear error.
-25. `filter` on an array MUST keep items as follows: a source pointer paired with an atomic constant keeps items whose source value is strictly equal to the constant; source pointers alone keep items whose every referenced value is truthy.
+25. A `filter` body MUST be a boolean JSON tree of exactly three levels, each a `{ name, params }` node ([ADR-0021](../adr/0021-filter-condition-groups.md)):
+    - The body MUST be `and` or `or` over one or more groups.
+    - A group MUST be `and` or `or` over one or more conditions. It MUST NOT hold a group.
+    - A condition MUST be one of `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` or `notIn`. Its first param MUST be a source operand `{ scope, from }`.
+    - For `eq` … `lte`, the condition MUST have exactly one more param: an atomic constant or a source operand.
+    - For `in` / `notIn`, it MUST have one or more atomic constants.
+    - The body MUST be evaluated for each element inside the filtered array's iteration, so every source operand MUST carry `scope`. The `scope` MAY name any opened scope: the element, an upper iteration, or an opened ancestor object.
+    - Evaluation MUST follow document order and short-circuit (`and` stops at the first false, `or` at the first true).
+    - An element MUST be kept when the body is true.
+    - Equality MUST be strict JSON equality of atomic values. `gt` … `lte` MUST fail with `COMPARISON_REQUIRES_NUMBERS` on a non-number. A missing operand value MUST fail with `MISSING_SOURCE_VALUE`.
+    - Several `filter` items MUST all keep an element for it to stay.
+25a. The deprecated `params` form of `filter` MUST still run: a source pointer paired with an atomic constant keeps items whose source value is strictly equal to the constant; source pointers alone keep items whose every referenced value is truthy.
 26. `group` MUST create dynamic object keys when the target node has no fixed `properties` and `additionalProperties` is a schema. When the target node already has fixed properties, `group` MUST keep items whose group key equals an existing property name and MUST NOT add other keys.
-27. If one `effect` list contains `eq`, `neq`, `gt`, `gte`, `lt`, or `lte` and a later `filter`, the executor MUST fail with an error that the comparison-to-filter handoff rule is unspecified.
+27. If one `effect` list contains an `eq`, `neq`, `gt`, `gte`, `lt`, or `lte` effect item and a later `filter`, the executor MUST fail with an error that the comparison-to-filter handoff rule is unspecified. Comparisons inside a `filter` body (rule 25) are not effect items and are not affected.
 
 ## Apply
 
