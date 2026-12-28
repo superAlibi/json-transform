@@ -2,7 +2,6 @@ import {
   autoMapSameNames,
   buildSourceFieldTree,
   buildTargetKeyTree,
-  compatibleFieldOptions,
   createEffectItem,
   type EffectItem,
   type EffectName,
@@ -13,11 +12,11 @@ import {
   type KeyPath,
   keyContext,
   type MappingIssue,
+  markedFieldOptions,
   moveItem,
   nodeAt,
   type PlanResult,
   planSourceMapping,
-  rootFieldOptions,
   type SourceFieldNode,
   type SourceFieldOption,
   setArrayMode,
@@ -79,7 +78,7 @@ export interface TransformEditor {
   /** Absolute source pointer the key reads, if mapped. */
   mappedPointer(keyPath: KeyPath): string | undefined;
   fieldOptions(keyPath: KeyPath, scope?: string): SourceFieldOption[];
-  /** Type mismatch of a mapped key outside an iteration, with the conversions that would fix it. */
+  /** Type mismatch of a mapped key, with the conversions that would fix it. */
   typeMismatch(keyPath: KeyPath): TypeMismatchHint | undefined;
   plan(keyPath: KeyPath, pointer: string, preferredScope?: string): PlanResult;
   map(keyPath: KeyPath, pointer: string, preferredScope?: string): boolean;
@@ -149,16 +148,21 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
       const ctx = context(keyPath);
       if (ctx.blocked || !ctx.targetSchema) return [];
       const effect = nodeAt(document.value, keyPath)?.effect;
-      if (!ctx.iterating) return rootFieldOptions(options.sourceSchema(), ctx.targetSchema, effect);
-      if (!scope) return [];
-      return compatibleFieldOptions(options.sourceSchema(), ctx.targetSchema, effect, scope);
+      if (ctx.iterating && !scope) return [];
+      return markedFieldOptions(
+        options.sourceSchema(),
+        ctx.targetSchema,
+        effect,
+        ctx.iterating ? scope : undefined,
+      );
     },
     typeMismatch(keyPath) {
       const ctx = context(keyPath);
       const node = nodeAt(document.value, keyPath);
-      if (ctx.blocked || ctx.iterating || !ctx.targetSchema || !node || node.keys) return undefined;
-      if (node.from === undefined) return undefined;
-      const sourceNode = sourceSchemaAt(options.sourceSchema(), node.from);
+      if (ctx.blocked || !ctx.targetSchema || !node || node.keys) return undefined;
+      const pointer = sourcePointerOf(node, ctx.iterating);
+      if (!pointer) return undefined;
+      const sourceNode = sourceSchemaAt(options.sourceSchema(), pointer);
       if (!sourceNode) return undefined;
       return typeMismatchHint(sourceNode, ctx.targetSchema, node.effect);
     },

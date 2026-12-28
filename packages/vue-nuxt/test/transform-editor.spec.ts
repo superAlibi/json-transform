@@ -20,7 +20,7 @@ const sourceSchema = {
       type: "array" as const,
       items: {
         type: "object" as const,
-        properties: { street: { type: "string" as const } },
+        properties: { street: { type: "string" as const }, zip: { type: "integer" as const } },
       },
     },
   },
@@ -230,6 +230,42 @@ describe("TransformEditor", () => {
       scope: "#/properties/addresses/items",
       from: "#/properties/street",
     });
+  });
+
+  it("lists fields of another type inside an array, marked, and hints a conversion", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await pickOption(wrapper, "[data-jst-key='shipping'] [data-jst-from-select]", "addresses");
+    const fromSelect = "[data-jst-key='shipping.line1'] [data-jst-from-select]";
+    await wrapper.find(`${fromSelect} button`).trigger("click");
+    const marks = Object.fromEntries(
+      wrapper
+        .findAll(`${fromSelect} li[role='option']`)
+        .map((item) => [
+          item.find(".jst-selectmenu-option-label").text(),
+          item.find("[data-jst-option-badge]").exists()
+            ? item.find("[data-jst-option-badge]").text()
+            : null,
+        ]),
+    );
+    expect(marks).toEqual({
+      "(element)": "no conversion fits",
+      street: null,
+      zip: "needs conversion",
+    });
+    await wrapper.find(`${fromSelect} button`).trigger("click");
+
+    await pickOption(wrapper, fromSelect, "zip");
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys.shipping.keys.line1).toEqual(
+      { scope: "#/properties/addresses/items", from: "#/properties/zip" },
+    );
+    expect(wrapper.find("[data-jst-mapping-error]").exists()).toBe(false);
+    const hint = wrapper.find("[data-jst-key-item='shipping.line1'] [data-jst-type-hint]");
+    expect(hint.text()).toContain("target expects string, source gives integer");
+    await hint.find("[data-jst-add-conversion='numberToString']").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-jst-key-item='shipping.line1'] [data-jst-type-hint]").exists()).toBe(
+      false,
+    );
   });
 
   it("keeps the scope switchable after a from pick and clears the from on a switch", async () => {
