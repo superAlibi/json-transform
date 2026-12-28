@@ -6,16 +6,28 @@ export type {
   DocumentValidation,
   EffectItem,
   EffectParam,
+  I18nConfig,
   JSONSchema,
   KeyPath,
+  LocaleCode,
+  MessageKey,
+  MessageOverrides,
   TransformDocument,
+  TransformErrorCode,
   TransformNode,
+  Translation,
   ValidateSourceHook,
 } from "@jse-transform/core";
 export {
   applyTransform,
   createEmptyTransformDocument,
+  createTranslator,
+  DEFAULT_LOCALE,
   defaultTargetSchema,
+  registerLocale,
+  resolveMessages,
+  TransformError,
+  translateTransformError,
   validateDocument,
 } from "@jse-transform/core";
 export type {
@@ -24,6 +36,7 @@ export type {
   TargetSchemaChange,
   TargetSchemaOption,
   TransformEditor as TransformEditorController,
+  TransformI18n,
   VueTransformStore,
 } from "@jse-transform/vue";
 export {
@@ -33,9 +46,11 @@ export {
   createVueTransformStore,
   provideMappingInteraction,
   provideTransformEditor,
+  provideTransformI18n,
   provideTransformStore,
   useMappingInteraction,
   useTransformEditor,
+  useTransformI18n,
   useTransformStore,
 } from "@jse-transform/vue";
 

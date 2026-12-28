@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTransformI18n } from "@jse-transform/vue";
 import { computed } from "vue";
 import JstBadge from "./ui/JstBadge.vue";
 import JstCard from "./ui/JstCard.vue";
@@ -12,9 +13,11 @@ const emit = defineEmits<{
   input: [text: string];
 }>();
 
+const { t } = useTransformI18n();
+
 const status = computed(() => {
-  if (props.error) return "Invalid JSON";
-  return props.text.trim() === "" ? "Empty" : "Valid JSON";
+  if (props.error) return t("sourceJson.invalid");
+  return props.text.trim() === "" ? t("sourceJson.empty") : t("sourceJson.valid");
 });
 
 function onInput(event: Event) {
@@ -25,7 +28,7 @@ function onInput(event: Event) {
 <template>
   <JstCard class="jst-source-json" data-jst-source-json-panel>
     <div class="jst-source-json-head">
-      <h3>Sample source</h3>
+      <h3>{{ t("sourceJson.title") }}</h3>
       <JstBadge data-jst-source-json-status :data-variant="error ? 'danger' : 'neutral'">
         {{ status }}
       </JstBadge>
@@ -33,9 +36,9 @@ function onInput(event: Event) {
     <textarea
       class="jst-source-json-input"
       data-jst-source-json
-      aria-label="Source JSON"
+      :aria-label="t('sourceJson.label')"
       spellcheck="false"
-      placeholder="Paste a sample source JSON to preview the transform."
+      :placeholder="t('sourceJson.placeholder')"
       :value="text"
       @input="onInput"
     />

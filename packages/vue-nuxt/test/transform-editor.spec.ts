@@ -368,7 +368,59 @@ describe("TransformEditor", () => {
     });
     await flushPromises();
     expect(wrapper.find("[data-jst-error-reason]").text()).toBe("Missing source value");
+    expect(wrapper.find("[data-jst-error-code]").text()).toBe("MISSING_SOURCE_VALUE");
     expect(wrapper.find("[data-jst-error-field]").text()).toBe("#/properties/username");
     expect(wrapper.find("[data-jst-error-expected]").text()).toBe("a value for target keys.name");
+  });
+});
+
+describe("TransformEditor locale", () => {
+  it("renders labels, placeholders and the type-mismatch hint in zh-CN", async () => {
+    const wrapper = mount(TransformEditor, {
+      props: { sourceSchema, targetSchema, locale: "zh-CN" },
+    });
+    expect(wrapper.find("[data-jst-panel='target'] h2").text()).toBe("目标 key");
+    expect(wrapper.find("[data-jst-auto-map]").text()).toBe("自动映射同名字段");
+    expect(wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").text()).toContain(
+      "映射自…",
+    );
+    await wrapper.find("[data-jst-key='name'] [data-jst-from-select] button").trigger("click");
+    const age = wrapper
+      .findAll("[data-jst-key='name'] [data-jst-from-select] li[role='option']")
+      .find((item) => item.text().startsWith("age"));
+    expect(age?.find("[data-jst-option-badge]").text()).toBe("需要转换");
+    await age?.trigger("click");
+    await flushPromises();
+    const hint = wrapper.find("[data-jst-key-item='name'] [data-jst-type-hint]").text();
+    expect(hint).toContain("类型不同。");
+    expect(hint).toContain("源类型与目标类型不一致：目标需要 string，源提供 integer");
+    expect(hint).toContain("添加一个 effect 转换");
+  });
+
+  it("translates the preview error reason and keeps the code", async () => {
+    const wrapper = mount(TransformEditor, {
+      props: {
+        sourceSchema,
+        targetSchema,
+        locale: "zh-CN",
+        sampleSource: {},
+        transform: {
+          kind: "transform",
+          version: 1,
+          keys: { name: { from: "#/properties/username" } },
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find("[data-jst-error-reason]").text()).toBe("缺少源数据值");
+    expect(wrapper.find("[data-jst-error-code]").text()).toBe("MISSING_SOURCE_VALUE");
+  });
+
+  it("switches language when the locale prop changes and applies message overrides", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    expect(wrapper.find("[data-jst-auto-map]").text()).toBe("Auto-map same names");
+    await wrapper.setProps({ locale: "zh-CN", messages: { "editor.autoMap": "一键映射" } });
+    expect(wrapper.find("[data-jst-auto-map]").text()).toBe("一键映射");
+    expect(wrapper.find("[data-jst-panel='source'] h2").text()).toBe("源字段");
   });
 });

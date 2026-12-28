@@ -306,6 +306,10 @@ describe("source field options", () => {
     const integer = { type: "integer" } as JSONSchema;
     expect(typeMismatchHint(integer, string, undefined)).toEqual({
       reason: "source and target types do not match: target expects string, source gives integer",
+      message: {
+        key: "reason.typeMismatch",
+        params: { expected: "string", actual: "integer" },
+      },
       conversions: ["numberToString"],
     });
     expect(typeMismatchHint(integer, string, [{ name: "numberToString", params: [] }])).toBe(

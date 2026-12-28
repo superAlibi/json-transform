@@ -54,6 +54,14 @@ const targetSchema = ref<JSONSchema>({
 - **下面一行三栏**：
   1. **Source JSON（源 JSON）**：样例源，可直接编辑；合法 JSON 通过 `update:sampleSource` 发出（`v-model:sample-source`）。
   2. **Transform document（转换文档）**：当前层级 `keys` 文档。
-  3. **Transform result（转换结果）**：执行预览，或带原因、字段、期望值的执行错误。
+  3. **Transform result（转换结果）**：执行预览，或带原因、错误码、字段、期望值的执行错误。
 
 映射保存在独立变换文档中。样例源以外的宿主控件放在编辑器之外。
+
+## 语言
+
+界面默认英文。传 `locale="zh-CN"` 切到简体中文，传 `messages` 覆盖个别文案；`registerLocale` 注册的语言也可用。语言同时传给结构编辑器 `@jse-editor/vue-nuxt`。
+
+```vue
+<TransformEditor locale="zh-CN" :messages="{ 'editor.title': '字段映射' }" />
+```

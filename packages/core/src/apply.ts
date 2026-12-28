@@ -66,7 +66,7 @@ function readSchema(schema: JSONSchema, pointer: string, field: string): JSONSch
   const path = parseJsonFormsPointer(pointer, field);
   const resolved = resolveSchemaAtPath(schema, path);
   if (!resolved.ok || !resolved.schema) {
-    fail("Pointer does not resolve on schema", field, resolved.message ?? `a node at ${pointer}`);
+    fail("POINTER_NOT_ON_SCHEMA", field, resolved.message ?? `a node at ${pointer}`);
   }
   return resolved.schema;
 }
@@ -77,55 +77,51 @@ function isArraySchema(schema: JSONSchema): boolean {
 
 function targetChildSchema(schema: JSONSchema, key: string, field: string): JSONSchema {
   if (isBooleanSchema(schema)) {
-    fail("Target schema node cannot hold keys", field, "an object or array schema");
+    fail("TARGET_NODE_CANNOT_HOLD_KEYS", field, "an object or array schema");
   }
   if (isArraySchema(schema)) {
     const items = getArrayItemsSchema(schema);
-    if (!items) fail("Target array is missing items", field, "array items schema");
+    if (!items) fail("TARGET_ARRAY_MISSING_ITEMS", field, "array items schema");
     return targetChildSchema(items, key, field);
   }
   if (schema.properties?.[key] !== undefined) return schema.properties[key] as JSONSchema;
   if (schema.additionalProperties && schema.additionalProperties !== true) {
     return schema.additionalProperties;
   }
-  fail("Target key does not exist on schema", field, `a schema property named ${key}`);
+  fail("TARGET_KEY_NOT_ON_SCHEMA", field, `a schema property named ${key}`);
 }
 
 function itemsSchemaOf(schema: JSONSchema, field: string): JSONSchema {
   const items = getArrayItemsSchema(schema);
-  if (!items) fail("Array schema is missing items", field, "array items schema");
+  if (!items) fail("ARRAY_SCHEMA_MISSING_ITEMS", field, "array items schema");
   return items;
 }
 
 function resolveNodePointer(node: TransformNode, runtime: Runtime, field: string): string {
   if (inIteration(runtime)) {
     if (node.scope === undefined) {
-      fail("Node inside an array iteration must carry scope", field, "one source schema pointer");
+      fail("SCOPE_REQUIRED_IN_ITERATION", field, "one source schema pointer");
     }
     if (Array.isArray(node.scope as unknown)) {
-      fail("scope must be one pointer string", field, "a single source schema pointer");
+      fail("SCOPE_NOT_ONE_POINTER", field, "a single source schema pointer");
     }
     if (node.from === undefined) {
-      fail("Node is missing from", field, "a JSON Forms from pointer");
+      fail("NODE_MISSING_FROM", field, "a JSON Forms from pointer");
     }
     const joined = concatScopeAndFrom(node.scope, node.from, field);
     if (node.scope !== "#" && !pointerStartsWith(joined, node.scope)) {
-      fail("Concatenated from is not under scope", field, `a node under ${node.scope}`);
+      fail("FROM_NOT_UNDER_SCOPE", field, `a node under ${node.scope}`);
     }
     return joined;
   }
   if (node.scope !== undefined) {
-    fail(
-      "Node outside an array iteration must not carry scope",
-      field,
-      "a root from pointer without scope",
-    );
+    fail("SCOPE_OUTSIDE_ITERATION", field, "a root from pointer without scope");
   }
   if (node.from === undefined) {
-    fail("Node is missing from", field, "a complete source pointer from #");
+    fail("NODE_MISSING_FROM", field, "a complete source pointer from #");
   }
   if (node.from === "") {
-    fail("Empty from is only valid with scope", field, "a complete source pointer from #");
+    fail("EMPTY_FROM_WITHOUT_SCOPE", field, "a complete source pointer from #");
   }
   return node.from;
 }
@@ -158,11 +154,7 @@ function readDataAtPointer(runtime: Runtime, pointer: string, field: string): un
     const itemsPointer = itemsPointerForArray(walked);
     const scope = findScope(runtime, itemsPointer);
     if (!scope) {
-      fail(
-        "Array items pointer has no open iteration scope",
-        field,
-        `an open scope for ${itemsPointer}`,
-      );
+      fail("ITEMS_WITHOUT_OPEN_SCOPE", field, `an open scope for ${itemsPointer}`);
     }
     current = scope.element;
     walked = itemsPointer;
@@ -172,20 +164,20 @@ function readDataAtPointer(runtime: Runtime, pointer: string, field: string): un
 
 function expectPresent(value: unknown, field: string, expected: string): unknown {
   if (value === undefined) {
-    fail("Missing source value", field, expected);
+    fail("MISSING_SOURCE_VALUE", field, expected);
   }
   return value;
 }
 
 function expectArray(value: unknown, field: string, expected: string): unknown[] {
   if (value === undefined) {
-    fail("Missing optional source array", field, expected);
+    fail("MISSING_SOURCE_ARRAY", field, expected);
   }
   if (!Array.isArray(value)) {
-    fail("Source value is not an array", field, expected);
+    fail("SOURCE_NOT_ARRAY", field, expected);
   }
   if (value.length === 0) {
-    fail("Source array is empty", field, expected);
+    fail("SOURCE_ARRAY_EMPTY", field, expected);
   }
   return value;
 }
@@ -232,11 +224,7 @@ function extraItemsPointers(
   if (!deepest) return [];
   for (const scope of unique) {
     if (!pointerStartsWith(deepest, scope) && !pointerStartsWith(scope, deepest)) {
-      fail(
-        "Flatten scopes do not share one source array chain",
-        field,
-        `scopes under ${startItems}`,
-      );
+      fail("FLATTEN_SCOPES_NOT_ONE_CHAIN", field, `scopes under ${startItems}`);
     }
   }
 
@@ -280,13 +268,9 @@ function assertFilterPlacement(
   if (!hasFilter(node)) return;
   if (isArraySchema(targetSchema) || sourcePointerIsArray(node, runtime, field)) return;
   if (iterating) {
-    fail(
-      "filter applies only to an array node itself; an atomic key inside an iteration cannot use the filter effect",
-      field,
-      "filter on the array node",
-    );
+    fail("FILTER_ON_ITERATION_KEY", field, "filter on the array node");
   }
-  fail("filter applies only to an array node itself", field, "an array node");
+  fail("FILTER_NOT_ON_ARRAY_NODE", field, "an array node");
 }
 
 function assertComparisonFilterHandoff(effect: EffectItem[] | undefined, field: string): void {
@@ -296,7 +280,7 @@ function assertComparisonFilterHandoff(effect: EffectItem[] | undefined, field: 
     if (COMPARISON_NAMES.has(item.name)) sawComparison = true;
     if (item.name === "filter" && sawComparison) {
       fail(
-        "The rule for handing a comparison result to a later filter is unspecified",
+        "COMPARISON_FILTER_HANDOFF_UNSPECIFIED",
         field,
         "a later decision that names the comparison-to-filter handoff",
       );
@@ -322,7 +306,7 @@ function compareValues(name: string, left: unknown, right: unknown, field: strin
   if (name === "eq") return left === right;
   if (name === "neq") return left !== right;
   if (typeof left !== "number" || typeof right !== "number") {
-    fail("Comparison requires numbers", field, "two number values");
+    fail("COMPARISON_REQUIRES_NUMBERS", field, "two number values");
   }
   if (name === "gt") return left > right;
   if (name === "gte") return left >= right;
@@ -339,28 +323,29 @@ function applyScalarEffect(
   if (item.name === "upperCase" || item.name === "lowerCase") {
     const input =
       item.params.length === 0 ? value : evalParam(item.params[0] as EffectParam, runtime, field);
-    if (typeof input !== "string") fail(`${item.name} requires a string`, field, "a string value");
+    if (typeof input !== "string") {
+      fail("EFFECT_REQUIRES_STRING", field, "a string value", { name: item.name });
+    }
     return item.name === "upperCase" ? input.toUpperCase() : input.toLowerCase();
   }
   if (item.name === "numberToString") {
     const input =
       item.params.length === 0 ? value : evalParam(item.params[0] as EffectParam, runtime, field);
     if (typeof input !== "number")
-      fail("numberToString requires a number", field, "a number value");
+      fail("NUMBER_TO_STRING_REQUIRES_NUMBER", field, "a number value");
     return String(input);
   }
   if (item.name === "parseNumber") {
     const input =
       item.params.length === 0 ? value : evalParam(item.params[0] as EffectParam, runtime, field);
-    if (typeof input !== "string") fail("parseNumber requires a string", field, "a string value");
+    if (typeof input !== "string") fail("PARSE_NUMBER_REQUIRES_STRING", field, "a string value");
     const parsed = Number(input);
-    if (!Number.isFinite(parsed))
-      fail("parseNumber could not parse a number", field, "a numeric string");
+    if (!Number.isFinite(parsed)) fail("PARSE_NUMBER_FAILED", field, "a numeric string");
     return parsed;
   }
   if (COMPARISON_NAMES.has(item.name)) {
     if (item.params.length !== 2) {
-      fail(`${item.name} requires two params`, field, "two comparison params");
+      fail("COMPARISON_REQUIRES_TWO_PARAMS", field, "two comparison params", { name: item.name });
     }
     const left = evalParam(item.params[0] as EffectParam, runtime, field);
     const right = evalParam(item.params[1] as EffectParam, runtime, field);
@@ -372,7 +357,7 @@ function applyScalarEffect(
 function keepFilteredItem(item: EffectItem, runtime: Runtime, field: string): boolean {
   const params = item.params;
   if (params.length === 0) {
-    fail("filter requires params", field, "source pointers and optional atomic constants");
+    fail("FILTER_REQUIRES_PARAMS", field, "source pointers and optional atomic constants");
   }
   if (
     params.length === 2 &&
@@ -392,17 +377,17 @@ function keepFilteredItem(item: EffectItem, runtime: Runtime, field: string): bo
     return params.every((param) => Boolean(evalParam(param, runtime, field)));
   }
   fail(
-    "Unsupported filter params",
+    "UNSUPPORTED_FILTER_PARAMS",
     field,
     "source pointers, optionally paired with an atomic constant",
   );
 }
 
 function groupKeyOf(item: EffectItem, runtime: Runtime, field: string): string {
-  if (item.params.length !== 1) fail("group requires one key param", field, "one group key");
+  if (item.params.length !== 1) fail("GROUP_REQUIRES_ONE_PARAM", field, "one group key");
   const value = evalParam(item.params[0] as EffectParam, runtime, field);
   if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
-    fail("group key must be atomic", field, "a string, number, or boolean group key");
+    fail("GROUP_KEY_NOT_ATOMIC", field, "a string, number, or boolean group key");
   }
   return String(value);
 }
@@ -418,7 +403,7 @@ function checkCompatible(
   const targetType = schemaNodeType(targetSchema);
   if (!mappingTypesCompatible(sourceType, targetType)) {
     fail(
-      "Source and target types do not match",
+      "TYPE_MISMATCH",
       field,
       `${schemaTypeLabel(targetSchema)} compatible with ${schemaTypeLabel(sourceSchema)}`,
     );
@@ -439,7 +424,7 @@ function checkRuntimeType(value: unknown, targetSchema: JSONSchema, field: strin
   if (targetType === "number" && (actual === "number" || actual === "integer")) return;
   if (targetType === "integer" && actual === "integer") return;
   if (actual === targetType) return;
-  fail("Transformed value type does not match target schema", field, targetType);
+  fail("TRANSFORMED_TYPE_MISMATCH", field, targetType);
 }
 
 function applyEffectsOnValue(
@@ -468,7 +453,7 @@ function rebuildItem(
 ): unknown {
   if (!node.keys) {
     const pointer = currentItemsPointer(runtime);
-    if (!pointer) fail("Missing iteration scope", field, "an open array items scope");
+    if (!pointer) fail("MISSING_ITERATION_SCOPE", field, "an open array items scope");
     return cloneJson(findScope(runtime, pointer)?.element);
   }
   const out: JsonObject = {};
@@ -516,12 +501,12 @@ function walkExtra(
   const parentItems =
     extraIndex === 0 ? itemsPointerForArray(parentPointer) : extraItems[extraIndex - 1];
   if (!parentItems) {
-    fail("Flatten is missing a parent items pointer", field, "a parent array items pointer");
+    fail("FLATTEN_MISSING_PARENT_ITEMS", field, "a parent array items pointer");
   }
   const relative = itemsPointer.slice(parentItems.length);
   const propertyMatch = /^\/properties\/([^/]+)\/items$/.exec(relative);
   if (!propertyMatch?.[1]) {
-    fail("Flatten could not find the inner source array", field, `an array under ${parentItems}`);
+    fail("FLATTEN_INNER_ARRAY_NOT_FOUND", field, `an array under ${parentItems}`);
   }
   const name = propertyMatch[1].replaceAll("~1", "/").replaceAll("~0", "~");
   const nestedPointer = propertyPointer(parentItems, name);
@@ -543,7 +528,7 @@ function executeArrayNode(
   const pointer = resolveNodePointer(node, runtime, field);
   const sourceArraySchema = readSchema(runtime.sourceSchema, pointer, pointer);
   if (!isArraySchema(sourceArraySchema) && !isArraySchema(targetSchema)) {
-    fail("Array node from does not resolve to an array", pointer, "a source array");
+    fail("ARRAY_FROM_NOT_ARRAY", pointer, "a source array");
   }
   checkCompatible(sourceArraySchema, targetSchema, field, Boolean(node.effect?.length));
   const raw = readDataAtPointer(runtime, pointer, pointer);
@@ -557,13 +542,9 @@ function executeArrayNode(
     for (const item of node.effect) {
       if (item.name === "filter") continue;
       if (item.name === "group") {
-        fail(
-          "group on an array target must write an object",
-          field,
-          "a target object schema for group",
-        );
+        fail("GROUP_ON_ARRAY_TARGET", field, "a target object schema for group");
       }
-      fail(`${item.name} cannot run on an array node`, field, "filter on an array node");
+      fail("EFFECT_NOT_ON_ARRAY_NODE", field, "filter on an array node", { name: item.name });
     }
   }
 
@@ -617,7 +598,7 @@ function executeGroupNode(
   const raw = readDataAtPointer(runtime, pointer, pointer);
   const arrayValue = expectArray(raw, pointer, "a non-empty source array");
   const groupEffect = node.effect?.find((item) => item.name === "group");
-  if (!groupEffect) fail("group node is missing group effect", field, "a group effect");
+  if (!groupEffect) fail("GROUP_EFFECT_MISSING", field, "a group effect");
   assertComparisonFilterHandoff(node.effect, field);
 
   const grouped = new Map<string, unknown[]>();
@@ -671,7 +652,7 @@ function executeGroupNode(
   } else if (targetIsDynamicObject(targetSchema) || !targetHasFixedProperties(targetSchema)) {
     for (const [key, items] of grouped) writeGroup(key, items);
   } else {
-    fail("group requires a dynamic or fixed object target", field, "an object target schema");
+    fail("GROUP_TARGET_NOT_OBJECT", field, "an object target schema");
   }
   return out;
 }
@@ -684,14 +665,10 @@ function executeNode(
   iterating: boolean,
 ): unknown {
   if (iterating && node.scope === undefined) {
-    fail("Node inside an array iteration must carry scope", field, "one source schema pointer");
+    fail("SCOPE_REQUIRED_IN_ITERATION", field, "one source schema pointer");
   }
   if (!iterating && node.scope !== undefined) {
-    fail(
-      "Node outside an array iteration must not carry scope",
-      field,
-      "a root from pointer without scope",
-    );
+    fail("SCOPE_OUTSIDE_ITERATION", field, "a root from pointer without scope");
   }
   assertFilterPlacement(node, targetSchema, runtime, field, iterating);
 
@@ -717,7 +694,7 @@ function executeNode(
   }
 
   if (node.from === undefined && !iterating) {
-    fail("Node is missing from", field, "a source pointer or nested keys");
+    fail("NODE_MISSING_FROM", field, "a source pointer or nested keys");
   }
 
   const pointer = resolveNodePointer(node, runtime, field);
@@ -735,18 +712,17 @@ function executeNode(
 
 function validateTargetValue(value: unknown, schema: JSONSchema, field: string): void {
   if (isBooleanSchema(schema)) {
-    if (!schema)
-      fail("Target schema rejects every value", field, "a value allowed by the target schema");
+    if (!schema) fail("TARGET_REJECTS_ALL", field, "a value allowed by the target schema");
     return;
   }
   const type = schemaNodeType(schema);
   if (type) checkRuntimeType(value, schema, field);
   if (type === "object") {
-    if (!isPlainObject(value)) fail("Target value is not an object", field, "an object");
+    if (!isPlainObject(value)) fail("TARGET_NOT_OBJECT", field, "an object");
     for (const required of schema.required ?? []) {
       if (!(required in value)) {
         fail(
-          "Target required key has no value",
+          "TARGET_REQUIRED_KEY_MISSING",
           `${field}.${required}`,
           `a value for required key ${required}`,
         );
@@ -766,7 +742,7 @@ function validateTargetValue(value: unknown, schema: JSONSchema, field: string):
     }
   }
   if (type === "array") {
-    if (!Array.isArray(value)) fail("Target value is not an array", field, "an array");
+    if (!Array.isArray(value)) fail("TARGET_NOT_ARRAY", field, "an array");
     const items = getArrayItemsSchema(schema);
     if (items) {
       value.forEach((item, index) => {
@@ -779,15 +755,11 @@ function validateTargetValue(value: unknown, schema: JSONSchema, field: string):
 async function runSourceHook(source: unknown, options: ApplyTransformOptions): Promise<void> {
   const outcome = await runSourceValidation(source, options.sourceSchema, options.validateSource);
   if (outcome.status === "invalid-result") {
-    fail(
-      "Source validation hook must return a result",
-      "validateSource",
-      "an object with boolean ok",
-    );
+    fail("SOURCE_HOOK_INVALID_RESULT", "validateSource", "an object with boolean ok");
   }
   if (outcome.status === "failed") {
     fail(
-      "Source JSON failed caller validation",
+      "SOURCE_VALIDATION_FAILED",
       "source",
       outcome.issues.join("; ") || "a source document that passes the caller hook",
     );
@@ -804,7 +776,7 @@ export async function applyTransform(
   options: ApplyTransformOptions,
 ): Promise<unknown> {
   if (!options?.sourceSchema) {
-    fail("sourceSchema is required", "sourceSchema", "one source JSON Schema");
+    fail("SOURCE_SCHEMA_REQUIRED", "sourceSchema", "one source JSON Schema");
   }
   const parsed = parseTransformDocument(document);
   await runSourceHook(source, options);

@@ -6,6 +6,8 @@ import {
   defaultTargetSchema,
   type FitResult,
   type JSONSchema,
+  type LocaleCode,
+  type MessageOverrides,
   type TransformDocument,
   type ValidateSourceHook,
 } from "@jse-transform/core";
@@ -17,6 +19,7 @@ import {
   createVueTransformStore,
   provideMappingInteraction,
   provideTransformEditor,
+  provideTransformI18n,
   provideTransformStore,
   type TargetSchemaChange,
   type TargetSchemaOption,
@@ -50,6 +53,10 @@ const props = withDefaults(
     validateSource?: ValidateSourceHook;
     /** Confirmation before a target schema switch. Defaults to the built-in dialog. */
     confirmTargetSchemaChange?: ConfirmTargetSchemaChange;
+    /** UI locale, such as `en` or `zh-CN`. Without `locale` and `messages` an ancestor's locale, or English, is used. */
+    locale?: LocaleCode;
+    /** Message overrides merged on top of the locale catalog. */
+    messages?: MessageOverrides;
   }>(),
   {
     sourceSchema: () => ({ type: "object", properties: {} }),
@@ -60,7 +67,20 @@ const props = withDefaults(
     sampleSource: undefined,
     validateSource: undefined,
     confirmTargetSchemaChange: undefined,
+    locale: undefined,
+    messages: undefined,
   },
+);
+
+const i18n = provideTransformI18n(() =>
+  props.locale !== undefined || props.messages !== undefined
+    ? { locale: props.locale, messages: props.messages }
+    : undefined,
+);
+const { t } = i18n;
+// @jse-editor names Simplified Chinese `zh`.
+const schemaEditorLocale = computed(() =>
+  i18n.locale.value === "zh-CN" ? "zh" : i18n.locale.value,
 );
 
 const emit = defineEmits<{
@@ -103,6 +123,7 @@ const editor = provideTransformEditor(
     store,
     sourceSchema: () => sourceSchema.value,
     targetSchema: () => targetSchema.value,
+    i18n: () => i18n.config.value,
   }),
 );
 provideMappingInteraction(createMappingInteraction(editor));
@@ -138,6 +159,7 @@ const switcher = createTargetSchemaSwitch({
   targetSchema: () => targetSchema.value,
   options: () => props.targetSchemaOptions,
   includeSourceClone: () => props.includeSourceClone,
+  i18n: () => i18n.config.value,
   confirm: () => props.confirmTargetSchemaChange ?? dialogConfirm,
   onChange(schema, result, option) {
     targetSchema.value = schema;
@@ -205,39 +227,35 @@ function onTargetSchema(schema: EditorJSONSchema) {
   <div class="jst-editor jst-root jst-nuxtui" data-jst-editor data-jst-theme="nuxt-ui">
     <header class="jst-header">
       <div>
-        <p class="jst-kicker">JSON Transform</p>
-        <h1>Map source fields onto target keys</h1>
-        <p>
-          Drag a source field onto a target key, or pick it on the key. Outside an array any field
-          reached through objects is offered; inside an array, choose the scope first and any field
-          under it is offered. Fields of another type are marked and need an effect conversion.
-        </p>
+        <p class="jst-kicker">{{ t("editor.kicker") }}</p>
+        <h1>{{ t("editor.title") }}</h1>
+        <p>{{ t("editor.description") }}</p>
       </div>
       <div class="jst-header-actions">
         <JstBadge data-jst-document-mode-badge :data-variant="documentMode === 'copy' ? 'neutral' : undefined">
-          {{ documentMode === "copy" ? "No keys: direct copy" : `Keys: ${mappedCount} top-level` }}
+          {{ documentMode === "copy" ? t("editor.mode.copy") : t("editor.mode.keys", { count: mappedCount }) }}
         </JstBadge>
-        <JstButton data-jst-auto-map @click="editor.autoMap()">Auto-map same names</JstButton>
+        <JstButton data-jst-auto-map @click="editor.autoMap()">{{ t("editor.autoMap") }}</JstButton>
         <JstButton v-if="documentMode === 'copy'" data-jst-declare-keys @click="editor.declareKeys()">
-          Declare keys
+          {{ t("editor.declareKeys") }}
         </JstButton>
         <JstButton v-else data-jst-reset-copy @click="editor.resetToCopy()">
-          Reset to direct copy
+          {{ t("editor.resetCopy") }}
         </JstButton>
       </div>
     </header>
 
     <p v-if="editor.lastRejection.value" class="jst-mapping-error" data-jst-mapping-error role="alert">
       <span>{{ editor.lastRejection.value }}</span>
-      <JstButton variant="ghost" @click="editor.dismissRejection()">Dismiss</JstButton>
+      <JstButton variant="ghost" @click="editor.dismissRejection()">{{ t("editor.dismiss") }}</JstButton>
     </p>
 
     <div class="jst-boards" data-jst-row="mapping">
       <JstCard class="jst-panel" data-jst-panel="source">
         <div class="jst-panel-head">
-          <h2>Source fields</h2>
+          <h2>{{ t("editor.sourceFields") }}</h2>
           <JstButton data-jst-edit="source" @click="editing = editing === 'source' ? null : 'source'">
-            {{ editing === "source" ? "Done editing" : "Edit source schema" }}
+            {{ editing === "source" ? t("editor.doneEditing") : t("editor.editSourceSchema") }}
           </JstButton>
         </div>
         <div class="jst-panel-body">
@@ -245,6 +263,7 @@ function onTargetSchema(schema: EditorJSONSchema) {
             <JsonSchemaEditor
               :schema="sourceSchema"
               :show-json-editor="false"
+              :locale="schemaEditorLocale"
               @update:schema="onSourceSchema"
             />
           </div>
@@ -254,11 +273,11 @@ function onTargetSchema(schema: EditorJSONSchema) {
 
       <JstCard class="jst-panel" data-jst-panel="target">
         <div class="jst-panel-head">
-          <h2>Target keys</h2>
+          <h2>{{ t("editor.targetKeys") }}</h2>
           <div class="jst-panel-actions">
             <TargetSchemaSelect :switcher="switcher" />
             <JstButton data-jst-edit="target" @click="editing = editing === 'target' ? null : 'target'">
-              {{ editing === "target" ? "Done editing" : "Edit target schema" }}
+              {{ editing === "target" ? t("editor.doneEditing") : t("editor.editTargetSchema") }}
             </JstButton>
           </div>
         </div>
@@ -267,6 +286,7 @@ function onTargetSchema(schema: EditorJSONSchema) {
             <JsonSchemaEditor
               :schema="targetSchema"
               :show-json-editor="false"
+              :locale="schemaEditorLocale"
               @update:schema="onTargetSchema"
             />
           </div>
@@ -280,8 +300,8 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <header class="jst-column-head">
           <span class="jst-column-index">1</span>
           <div>
-            <h2>Source JSON</h2>
-            <p>The sample source the transform reads.</p>
+            <h2>{{ t("editor.column.source") }}</h2>
+            <p>{{ t("editor.column.sourceHint") }}</p>
           </div>
         </header>
         <SourceJsonPanel :text="sampleText" :error="sampleError" @input="onSampleInput" />
@@ -291,8 +311,8 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <header class="jst-column-head">
           <span class="jst-column-index">2</span>
           <div>
-            <h2>Transform document</h2>
-            <p>The <code>keys</code> document for the current target schema.</p>
+            <h2>{{ t("editor.column.document") }}</h2>
+            <p>{{ t("editor.column.documentHint") }}</p>
           </div>
         </header>
         <MappingList />
@@ -302,8 +322,8 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <header class="jst-column-head">
           <span class="jst-column-index">3</span>
           <div>
-            <h2>Transform result</h2>
-            <p>The executor output for the source JSON, or its error.</p>
+            <h2>{{ t("editor.column.result") }}</h2>
+            <p>{{ t("editor.column.resultHint") }}</p>
           </div>
         </header>
         <TransformPreview :state="preview" :source-error="sampleError" />

@@ -17,19 +17,19 @@ export function isJsonFormsPointer(value: string): boolean {
 export function parseJsonFormsPointer(pointer: string, field: string): SchemaPath {
   if (pointer === "#") return [];
   if (!pointer.startsWith("#/")) {
-    fail("Invalid JSON Forms pointer", field, 'a pointer starting with "#"');
+    fail("INVALID_POINTER", field, 'a pointer starting with "#"');
   }
   const tokens = pointer.slice(2).split("/");
   const path: SchemaPath = [];
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     if (token === undefined || token.length === 0) {
-      fail("Invalid JSON Forms pointer", field, "non-empty pointer tokens");
+      fail("INVALID_POINTER", field, "non-empty pointer tokens");
     }
     if (token === "properties") {
       const name = tokens[index + 1];
       if (name === undefined || name.length === 0) {
-        fail("Invalid JSON Forms pointer", field, "properties/<field name>");
+        fail("INVALID_POINTER", field, "properties/<field name>");
       }
       path.push({ kind: "property", name: unescapePointerToken(name) });
       index += 1;
@@ -40,9 +40,9 @@ export function parseJsonFormsPointer(pointer: string, field: string): SchemaPat
       continue;
     }
     if (/^\d+$/.test(token)) {
-      fail("Pointer must not contain an instance index", field, "properties/<name> or items");
+      fail("POINTER_HAS_INSTANCE_INDEX", field, "properties/<name> or items");
     }
-    fail("Invalid JSON Forms pointer", field, "properties/<name> or items");
+    fail("INVALID_POINTER", field, "properties/<name> or items");
   }
   return path;
 }
@@ -71,23 +71,23 @@ export function pointerStartsWith(pointer: string, prefix: string): boolean {
  */
 export function concatScopeAndFrom(scope: string, from: string, field: string): string {
   if (!isJsonFormsPointer(scope)) {
-    fail("Invalid scope pointer", field, 'a JSON Forms pointer starting with "#"');
+    fail("INVALID_SCOPE_POINTER", field, 'a JSON Forms pointer starting with "#"');
   }
   if (from === "") return scope;
   if (from === "#") {
     fail(
-      "Scoped from must not be #",
+      "SCOPED_FROM_IS_ROOT",
       field,
       'an empty string or a JSON Forms pointer starting with "#/"',
     );
   }
   if (!from.startsWith("#/")) {
-    fail("Scoped from must use JSON Forms pointer syntax", field, 'a pointer starting with "#/"');
+    fail("SCOPED_FROM_NOT_POINTER", field, 'a pointer starting with "#/"');
   }
   const suffix = from.slice(2);
   const joined = scope === "#" ? `#/${suffix}` : `${scope}/${suffix}`;
   if (!pointerStartsWith(joined, scope === "#" ? "#" : scope)) {
-    fail("Concatenated from is not under scope", field, `a node under ${scope}`);
+    fail("FROM_NOT_UNDER_SCOPE", field, `a node under ${scope}`);
   }
   return joined;
 }

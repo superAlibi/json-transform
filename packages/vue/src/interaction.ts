@@ -1,5 +1,5 @@
-import { type KeyPath, keyPathId } from "@jse-transform/core";
-import { type InjectionKey, inject, provide, reactive } from "vue";
+import { type KeyPath, keyPathId, type LocalizedMessage } from "@jse-transform/core";
+import { computed, type InjectionKey, inject, provide, reactive } from "vue";
 import type { TransformEditor } from "./editor.ts";
 
 export interface MappingInteractionState {
@@ -8,7 +8,9 @@ export interface MappingInteractionState {
   /** Target key waiting for a source pick. */
   pickingTarget: KeyPath | null;
   hoverTarget: string | null;
-  lastRejection: string | null;
+  /** The last refused drop or pick, in the editor's current locale. */
+  readonly lastRejection: string | null;
+  lastRejectionMessage: LocalizedMessage | null;
   rejectionCount: number;
 }
 
@@ -32,17 +34,24 @@ export const MappingInteractionKey: InjectionKey<MappingInteraction> = Symbol(
 export const DRAG_MIME = "application/x-jse-transform-pointer";
 
 export function createMappingInteraction(editor: TransformEditor): MappingInteraction {
-  const state = reactive<MappingInteractionState>({
+  const rejection = reactive<{ message: LocalizedMessage | null }>({ message: null });
+  const state = reactive({
     draggingSource: null,
     pickingTarget: null,
     hoverTarget: null,
-    lastRejection: null,
+    lastRejection: computed(() => (rejection.message ? editor.t(rejection.message) : null)),
+    lastRejectionMessage: computed({
+      get: () => rejection.message,
+      set: (value: LocalizedMessage | null) => {
+        rejection.message = value;
+      },
+    }),
     rejectionCount: 0,
-  });
+  }) as MappingInteractionState;
 
   const apply = (keyPath: KeyPath, pointer: string): boolean => {
     const ok = editor.map(keyPath, pointer);
-    state.lastRejection = ok ? null : editor.lastRejection.value;
+    state.lastRejectionMessage = ok ? null : editor.lastRejectionMessage.value;
     if (!ok) state.rejectionCount += 1;
     return ok;
   };

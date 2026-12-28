@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SourceFieldNode } from "@jse-transform/core";
-import { DRAG_MIME, useMappingInteraction } from "@jse-transform/vue";
+import { DRAG_MIME, useMappingInteraction, useTransformI18n } from "@jse-transform/vue";
 import { computed } from "vue";
 import SourceFieldRow from "./SourceFieldRow.vue";
 
@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const interaction = useMappingInteraction();
+const { t } = useTransformI18n();
 
 const picking = computed(() => interaction.state.pickingTarget !== null);
 const pickable = computed(
@@ -46,7 +47,7 @@ function onClick() {
       <span class="jst-name">{{ node.name }}</span>
       <span v-if="node.title" class="jst-title">{{ node.title }}</span>
       <span class="jst-type" :data-jst-type="node.type">{{ node.typeLabel }}</span>
-      <span v-if="node.insideArray" class="jst-in-array" title="Inside a source array">[ ]</span>
+      <span v-if="node.insideArray" class="jst-in-array" :title="t('source.insideArray')">[ ]</span>
     </div>
     <ul v-if="node.children.length" class="jst-tree">
       <SourceFieldRow v-for="child in node.children" :key="child.pointer" :node="child" />

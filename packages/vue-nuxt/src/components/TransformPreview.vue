@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TransformPreviewState } from "@jse-transform/vue";
+import { type TransformPreviewState, useTransformI18n } from "@jse-transform/vue";
 import { computed } from "vue";
 import JstBadge from "./ui/JstBadge.vue";
 import JstCard from "./ui/JstCard.vue";
@@ -10,24 +10,32 @@ const props = defineProps<{
   sourceError?: string | null;
 }>();
 
+const { t } = useTransformI18n();
+
 const validationLabel = computed(() => {
   switch (props.state.validation) {
     case "passed":
-      return "source validated by host hook";
+      return t("preview.validation.passed");
     case "failed":
-      return "source failed host validation";
+      return t("preview.validation.failed");
     case "invalid-result":
-      return "validation hook returned no result";
+      return t("preview.validation.invalidResult");
     default:
-      return "no validation hook: source not validated";
+      return t("preview.validation.none");
   }
+});
+
+const errorReason = computed(() => {
+  const error = props.state.error;
+  if (!error) return "";
+  return error.code ? t(`error.${error.code}`, error.params) : error.reason;
 });
 </script>
 
 <template>
   <JstCard class="jst-preview" data-jst-preview :data-jst-preview-status="state.status">
     <div class="jst-preview-head">
-      <h3>Preview</h3>
+      <h3>{{ t("preview.title") }}</h3>
       <JstBadge
         data-jst-validation
         :data-variant="state.validation === 'failed' || state.validation === 'invalid-result' ? 'danger' : 'neutral'"
@@ -36,22 +44,26 @@ const validationLabel = computed(() => {
       </JstBadge>
     </div>
     <p v-if="sourceError" class="jst-invalid jst-preview-body" data-jst-preview-source-error role="alert">
-      Source JSON is not valid JSON, so the transform did not run.
+      {{ t("preview.sourceInvalid") }}
     </p>
     <p v-else-if="state.status === 'idle'" class="jst-empty jst-preview-body">
-      Enter a source JSON to preview the transform.
+      {{ t("preview.idle") }}
     </p>
-    <p v-else-if="state.status === 'running'" class="jst-empty jst-preview-body">Running…</p>
+    <p v-else-if="state.status === 'running'" class="jst-empty jst-preview-body">{{ t("preview.running") }}</p>
     <pre v-else-if="state.status === 'ok'" data-jst-preview-output>{{ JSON.stringify(state.output, null, 2) }}</pre>
     <dl v-else-if="state.error" class="jst-error" data-jst-preview-error role="alert">
-      <dt>Reason</dt>
-      <dd data-jst-error-reason>{{ state.error.reason }}</dd>
+      <dt>{{ t("preview.reason") }}</dt>
+      <dd data-jst-error-reason>{{ errorReason }}</dd>
+      <template v-if="state.error.code">
+        <dt>{{ t("preview.code") }}</dt>
+        <dd data-jst-error-code><code>{{ state.error.code }}</code></dd>
+      </template>
       <template v-if="state.error.field">
-        <dt>Field</dt>
+        <dt>{{ t("preview.field") }}</dt>
         <dd data-jst-error-field><code>{{ state.error.field }}</code></dd>
       </template>
       <template v-if="state.error.expected">
-        <dt>Expected</dt>
+        <dt>{{ t("preview.expected") }}</dt>
         <dd data-jst-error-expected>{{ state.error.expected }}</dd>
       </template>
     </dl>

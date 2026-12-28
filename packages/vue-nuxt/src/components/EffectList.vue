@@ -13,7 +13,7 @@ import {
   sourceSchemaAt,
   type TargetKind,
 } from "@jse-transform/core";
-import { useTransformEditor } from "@jse-transform/vue";
+import { useTransformEditor, useTransformI18n } from "@jse-transform/vue";
 import { computed, ref } from "vue";
 import EffectParamEditor from "./EffectParamEditor.vue";
 import JstBadge from "./ui/JstBadge.vue";
@@ -29,22 +29,9 @@ const props = defineProps<{
 
 const EFFECT_MIME = "application/x-jse-transform-effect";
 
-const HELP: Record<EffectName, string> = {
-  filter: "keep array items: source = constant, or every source truthy",
-  group: "group source items into dynamic keys",
-  upperCase: "string → upper case",
-  lowerCase: "string → lower case",
-  numberToString: "number → string",
-  parseNumber: "string → number",
-  eq: "equal → boolean",
-  neq: "not equal → boolean",
-  gt: "greater than → boolean",
-  gte: "greater or equal → boolean",
-  lt: "less than → boolean",
-  lte: "less or equal → boolean",
-};
-
 const editor = useTransformEditor();
+const { t } = useTransformI18n();
+const help = (name: EffectName) => t(`effect.help.${name}`);
 
 const node = computed(() => {
   void editor.document.value;
@@ -61,7 +48,7 @@ const addOptions = computed<JstSelectMenuOption[]>(() =>
   allowedEffectNames(props.kind).map((name) => ({
     value: name,
     label: name,
-    description: HELP[name],
+    description: help(name),
   })),
 );
 
@@ -167,15 +154,15 @@ function onDrop(event: DragEvent, index: number) {
         @dragend="dragIndex = null; overIndex = null"
       >
         <div class="jst-effect-head">
-          <span class="jst-drag-handle" title="Drag to reorder">⋮⋮</span>
+          <span class="jst-drag-handle" :title="t('effect.dragToReorder')">⋮⋮</span>
           <span class="jst-effect-order">{{ index + 1 }}</span>
           <strong>{{ item.name }}</strong>
-          <span class="jst-type">{{ HELP[item.name] }}</span>
+          <span class="jst-type">{{ help(item.name) }}</span>
           <span class="jst-spacer" />
           <JstButton
             variant="ghost"
             :disabled="index === 0"
-            title="Move up"
+            :title="t('effect.moveUp')"
             @click="editor.moveEffect(keyPath, index, index - 1)"
           >
             ↑
@@ -183,17 +170,17 @@ function onDrop(event: DragEvent, index: number) {
           <JstButton
             variant="ghost"
             :disabled="index === effects.length - 1"
-            title="Move down"
+            :title="t('effect.moveDown')"
             @click="editor.moveEffect(keyPath, index, index + 1)"
           >
             ↓
           </JstButton>
-          <JstButton variant="ghost" title="Remove effect" @click="editor.removeEffect(keyPath, index)">
+          <JstButton variant="ghost" :title="t('effect.remove')" @click="editor.removeEffect(keyPath, index)">
             ×
           </JstButton>
         </div>
         <p v-if="item.params.length === 0 && !isComparison(item.name) && item.name !== 'filter' && item.name !== 'group'" class="jst-hint">
-          Applies to the mapped value.
+          {{ t("effect.appliesToValue") }}
         </p>
         <EffectParamEditor
           v-for="(param, position) in item.params"
@@ -204,13 +191,15 @@ function onDrop(event: DragEvent, index: number) {
           @update="updateParam(index, position, $event)"
           @remove="removeParam(index, position)"
         />
-        <p v-if="context.blocked" class="jst-hint">{{ context.blocked }} to pick params.</p>
+        <p v-if="context.blockedMessage" class="jst-hint">
+          {{ t("effect.blockedParams", { reason: context.blockedMessage }) }}
+        </p>
         <div
           v-else-if="item.params.length < paramLimit(item.name)"
           class="jst-effect-actions"
         >
           <JstButton variant="ghost" data-jst-add-source-param @click="addSourceParam(index)">
-            + source param
+            {{ t("effect.addSourceParam") }}
           </JstButton>
           <JstButton
             v-if="item.name !== 'group'"
@@ -218,12 +207,12 @@ function onDrop(event: DragEvent, index: number) {
             data-jst-add-constant-param
             @click="addConstantParam(index)"
           >
-            + constant
+            {{ t("effect.addConstant") }}
           </JstButton>
         </div>
         <div v-if="item.name === 'group'" class="jst-group-keys" data-jst-group-keys>
           <template v-if="groupChoices(index).mode === 'choices'">
-            <span class="jst-param-label">key choices</span>
+            <span class="jst-param-label">{{ t("effect.keyChoices") }}</span>
             <JstBadge
               v-for="value in groupChoiceValues(index)"
               :key="String(value)"
@@ -233,18 +222,18 @@ function onDrop(event: DragEvent, index: number) {
             </JstBadge>
           </template>
           <template v-else-if="groupChoices(index).mode === 'typed'">
-            <span class="jst-param-label">key values</span>
+            <span class="jst-param-label">{{ t("effect.keyValues") }}</span>
             <JstBadge v-for="value in typedGroupKeys" :key="value" data-variant="neutral">
               {{ value }}
             </JstBadge>
             <JstInput
               v-model="typedGroupKey"
-              placeholder="type a key value"
+              :placeholder="t('effect.typeKeyValue')"
               data-jst-group-key-input
               @keydown.enter.prevent="addTypedGroupKey"
             />
           </template>
-          <span class="jst-hint">Shown for editing only; the document stores the group key source.</span>
+          <span class="jst-hint">{{ t("effect.groupKeysNote") }}</span>
         </div>
       </li>
     </ol>
@@ -252,15 +241,15 @@ function onDrop(event: DragEvent, index: number) {
       <JstSelectMenu
         :model-value="undefined"
         :options="addOptions"
-        placeholder="+ Add effect"
+        :placeholder="t('effect.add')"
         data-jst-add-effect
         @update:model-value="editor.addEffect(keyPath, $event as EffectName)"
       />
       <span v-if="kind === 'scalar' && context.iterating" class="jst-hint">
-        filter is only offered on array nodes.
+        {{ t("effect.filterOnlyOnArray") }}
       </span>
       <span v-if="kind === 'array'" class="jst-hint">
-        Comparisons are not offered here: how a comparison result reaches a later filter is not specified.
+        {{ t("effect.noComparisonOnArray") }}
       </span>
     </div>
   </div>

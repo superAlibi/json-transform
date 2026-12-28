@@ -152,6 +152,12 @@ const sampleSource = ref<unknown>({
   ],
 });
 
+const locales = [
+  { code: "en", label: "English" },
+  { code: "zh-CN", label: "简体中文" },
+];
+const locale = ref("en");
+
 const useHook = ref(false);
 const validateUsername: ValidateSourceHook = async (source) => {
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -181,6 +187,7 @@ function onTargetSchemaChange(change: { optionId: string; cleared: { path: strin
       v-model:sample-source="sampleSource"
       :target-schema-options="targetSchemaOptions"
       :validate-source="validateSource"
+      :locale="locale"
       @target-schema-change="onTargetSchemaChange"
     />
     <section class="demo-host" aria-label="Host controls">
@@ -190,6 +197,15 @@ function onTargetSchemaChange(change: { optionId: string; cleared: { path: strin
       </p>
       <div class="demo-host-col">
         <h2>Host options</h2>
+        <label class="demo-toggle">
+          Language
+          <select v-model="locale" data-demo-locale>
+            <option v-for="item in locales" :key="item.code" :value="item.code">
+              {{ item.label }}
+            </option>
+          </select>
+          <code>locale="{{ locale }}"</code>
+        </label>
         <label class="demo-toggle">
           <input v-model="useHook" type="checkbox" data-demo-hook />
           Pass an async <code>validateSource</code> hook

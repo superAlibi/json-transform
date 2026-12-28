@@ -11,6 +11,7 @@ import {
   type KeyContext,
   type KeyPath,
   keyContext,
+  type LocalizedMessage,
   type MappingIssue,
   markedFieldOptions,
   moveItem,
@@ -26,6 +27,7 @@ import {
   type TargetKeyNode,
   type TransformDocument,
   type TransformNode,
+  type Translator,
   type TypeMismatchHint,
   typeMismatchHint,
   updateEffect,
@@ -41,6 +43,7 @@ import {
   ref,
   type ShallowRef,
 } from "vue";
+import { createTransformI18n, type TransformI18nConfig } from "./i18n.ts";
 import type { VueTransformStore } from "./store.ts";
 
 export const TransformEditorKey: InjectionKey<TransformEditor> = Symbol("jse-transform-editor");
@@ -62,6 +65,8 @@ export interface TransformEditorOptions {
   store: VueTransformStore;
   sourceSchema: () => JSONSchema;
   targetSchema: () => JSONSchema;
+  /** Locale for `lastRejection`. Defaults to English. */
+  i18n?: TransformI18nConfig;
 }
 
 export interface TransformEditor {
@@ -70,7 +75,11 @@ export interface TransformEditor {
   targetTree: ComputedRef<TargetKeyNode[]>;
   /** Mappings that do not fit the current schemas, keyed by key path label. */
   issues: ComputedRef<Map<string, MappingIssue>>;
-  lastRejection: Ref<string | null>;
+  /** Why the last map or effect add was refused, in the current locale. */
+  lastRejection: ComputedRef<string | null>;
+  lastRejectionMessage: Ref<LocalizedMessage | null>;
+  /** Translator of the editor's locale. */
+  t: Translator;
   sourceSchema(): JSONSchema;
   targetSchema(): JSONSchema;
   node(keyPath: KeyPath): TransformNode | undefined;
@@ -100,7 +109,11 @@ export interface TransformEditor {
 export function createTransformEditor(options: TransformEditorOptions): TransformEditor {
   const { store } = options;
   const document = store.document;
-  const lastRejection = ref<string | null>(null);
+  const { t } = createTransformI18n(options.i18n);
+  const lastRejectionMessage = ref<LocalizedMessage | null>(null);
+  const lastRejection = computed(() =>
+    lastRejectionMessage.value ? t(lastRejectionMessage.value) : null,
+  );
 
   const sourceTree = computed(() => buildSourceFieldTree(options.sourceSchema()));
   const targetTree = computed(() => buildTargetKeyTree(options.targetSchema()));
@@ -135,6 +148,8 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
     targetTree,
     issues,
     lastRejection,
+    lastRejectionMessage,
+    t,
     sourceSchema: options.sourceSchema,
     targetSchema: options.targetSchema,
     node: (keyPath) => nodeAt(document.value, keyPath),
@@ -170,10 +185,10 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
     map(keyPath, pointer, preferredScope) {
       const result = plan(keyPath, pointer, preferredScope);
       if (!result.ok) {
-        lastRejection.value = result.reason;
+        lastRejectionMessage.value = result.message;
         return false;
       }
-      lastRejection.value = null;
+      lastRejectionMessage.value = null;
       commit(
         writeNodeAt(
           options.sourceSchema(),
@@ -207,8 +222,8 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
     addEffect(keyPath, name) {
       if (!nodeAt(document.value, keyPath)) {
         const ctx = context(keyPath);
-        if (ctx.blocked) {
-          lastRejection.value = ctx.blocked;
+        if (ctx.blockedMessage) {
+          lastRejectionMessage.value = ctx.blockedMessage;
           return;
         }
         const node: TransformNode = { effect: [createEffectItem(name)] };
@@ -250,7 +265,7 @@ export function createTransformEditor(options: TransformEditorOptions): Transfor
       commit(fit.value.document);
     },
     dismissRejection() {
-      lastRejection.value = null;
+      lastRejectionMessage.value = null;
     },
   };
 }

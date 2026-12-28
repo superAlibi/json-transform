@@ -3,10 +3,16 @@ import {
   allowedEffectNames,
   type EffectName,
   pointerLabel,
+  relativeLabel,
   scopeLabel,
   type TargetKeyNode,
 } from "@jse-transform/core";
-import { DRAG_MIME, useMappingInteraction, useTransformEditor } from "@jse-transform/vue";
+import {
+  DRAG_MIME,
+  useMappingInteraction,
+  useTransformEditor,
+  useTransformI18n,
+} from "@jse-transform/vue";
 import { computed, ref, watch } from "vue";
 import EffectList from "./EffectList.vue";
 import TargetKeyRow from "./TargetKeyRow.vue";
@@ -21,6 +27,7 @@ const props = defineProps<{
 
 const editor = useTransformEditor();
 const interaction = useMappingInteraction();
+const { t } = useTransformI18n();
 
 const keyPath = computed(() => props.node.keyPath);
 const context = computed(() => {
@@ -40,7 +47,9 @@ const typeMismatch = computed(() => {
   void editor.document.value;
   return editor.typeMismatch(keyPath.value);
 });
-const blocked = computed(() => context.value.blocked);
+const blocked = computed(() =>
+  context.value.blockedMessage ? t(context.value.blockedMessage) : context.value.blocked,
+);
 
 const chosenScope = ref<string | undefined>(undefined);
 // A switch that removes the node must keep the chosen scope for the next pick.
@@ -62,29 +71,38 @@ const activeScope = computed(() => {
 const scopeOptions = computed<JstSelectMenuOption[]>(() =>
   context.value.scopeOptions.map((option) => ({
     value: option.pointer,
-    label: option.label,
-    description:
+    label: scopeLabel(option.pointer, t),
+    description: t(
       option.kind === "object"
-        ? "opened ancestor object"
+        ? "scope.ancestorObject"
         : option.flatten
-          ? "inner array (flatten)"
-          : "array element",
+          ? "scope.flatten"
+          : "scope.element",
+    ),
   })),
 );
 
 const fromOptions = computed<JstSelectMenuOption[]>(() => {
   void editor.document.value;
+  const scope = context.value.iterating ? activeScope.value : undefined;
   return editor.fieldOptions(keyPath.value, activeScope.value).map((option) => {
-    const base = { value: option.pointer, label: option.label, description: option.typeLabel };
+    const base = {
+      value: option.pointer,
+      label: relativeLabel(scope, option.pointer, t),
+      description: option.typeLabel,
+    };
     const mismatch = option.typeMismatch;
     if (!mismatch) return base;
     return {
       ...base,
       tone: "warning" as const,
-      badge: mismatch.conversions.length ? "needs conversion" : "no conversion fits",
+      badge: t(mismatch.conversions.length ? "mismatch.needsConversion" : "mismatch.noConversion"),
       title: mismatch.conversions.length
-        ? `${mismatch.reason}. Convert with ${mismatch.conversions.join(" or ")}.`
-        : `${mismatch.reason}. No built-in conversion fits.`,
+        ? t("mismatch.titleConvert", {
+            reason: mismatch.message,
+            conversions: mismatch.conversions.join(t("mismatch.conversionSeparator")),
+          })
+        : t("mismatch.titleNone", { reason: mismatch.message }),
     };
   });
 });
@@ -107,14 +125,14 @@ const arrayMode = computed(() => {
 });
 
 const fromPlaceholder = computed(() => {
-  if (kind.value === "array") return "Source array…";
-  if (kind.value === "object") return "Copy object from…";
+  if (kind.value === "array") return t("key.from.array");
+  if (kind.value === "object") return t("key.from.object");
   if (kind.value === "dynamic") {
     return docNode.value?.effect?.some((item) => item.name === "group")
-      ? "Source array to group…"
-      : "Copy object from…";
+      ? t("key.from.group")
+      : t("key.from.object");
   }
-  return "Map from…";
+  return t("key.from.scalar");
 });
 
 const dropState = ref<"none" | "ok" | "reject">("none");
@@ -183,17 +201,19 @@ function addConversion(name: EffectName) {
     >
       <div class="jst-key-main">
         <span class="jst-name">{{ node.key }}</span>
-        <span v-if="node.required" class="jst-required" title="Required by the target schema">*</span>
+        <span v-if="node.required" class="jst-required" :title="t('key.required')">*</span>
         <span class="jst-type" :data-jst-type="node.type">{{ node.typeLabel }}</span>
         <JstBadge v-if="mapped" class="jst-mapped-from" data-jst-mapped-badge>
-          ← {{ pointerLabel(mapped) }}
+          ← {{ pointerLabel(mapped, t) }}
         </JstBadge>
         <JstBadge v-if="docNode?.scope && mapped" class="jst-scope-badge" data-variant="neutral">
-          scope {{ scopeLabel(docNode.scope) }}
+          {{ t("key.scopeBadge", { scope: scopeLabel(docNode.scope, t) }) }}
         </JstBadge>
-        <JstBadge v-if="isContainer" data-variant="neutral">{{ childCount }} mapped keys</JstBadge>
+        <JstBadge v-if="isContainer" data-variant="neutral">
+          {{ t("key.mappedKeys", { count: childCount }) }}
+        </JstBadge>
         <JstBadge v-if="arrayMode" data-variant="neutral" data-jst-array-mode>
-          {{ arrayMode === "copy" ? "copies array" : "keys only" }}
+          {{ arrayMode === "copy" ? t("key.copiesArray") : t("key.keysOnly") }}
         </JstBadge>
       </div>
       <div class="jst-key-controls">
@@ -204,7 +224,7 @@ function addConversion(name: EffectName) {
           :model-value="activeScope"
           :options="scopeOptions"
           :disabled="Boolean(blocked)"
-          placeholder="Scope…"
+          :placeholder="t('key.scope')"
           @update:model-value="onScope"
         />
         <JstSelectMenu
@@ -215,11 +235,7 @@ function addConversion(name: EffectName) {
           :options="fromOptions"
           :disabled="Boolean(blocked)"
           :placeholder="fromPlaceholder"
-          :empty-text="
-            context.iterating
-              ? 'No source field under this scope'
-              : 'No source field reachable from the root'
-          "
+          :empty-text="t(context.iterating ? 'key.emptyUnderScope' : 'key.emptyFromRoot')"
           @update:model-value="onFrom"
         />
         <JstButton
@@ -228,7 +244,7 @@ function addConversion(name: EffectName) {
           data-jst-array-mode-toggle
           @click="editor.setArrayMode(keyPath, arrayMode === 'copy' ? 'keys' : 'copy')"
         >
-          {{ arrayMode === "copy" ? "Rebuild by keys" : "Copy whole array" }}
+          {{ arrayMode === "copy" ? t("key.rebuildByKeys") : t("key.copyWholeArray") }}
         </JstButton>
         <JstButton
           v-if="effectNames.length"
@@ -243,7 +259,7 @@ function addConversion(name: EffectName) {
         <JstButton
           v-if="docNode"
           variant="ghost"
-          title="Clear this mapping"
+          :title="t('key.clear')"
           data-jst-clear
           @click="editor.clear(keyPath)"
         >
@@ -252,18 +268,14 @@ function addConversion(name: EffectName) {
       </div>
     </div>
     <p v-if="kind === 'array' && !docNode?.from && node.children.length" class="jst-hint">
-      Choose the source array to open its item keys.
+      {{ t("key.chooseSourceArray") }}
     </p>
-    <p v-if="issue" class="jst-invalid" data-jst-issue>{{ issue.reason }}</p>
+    <p v-if="issue" class="jst-invalid" data-jst-issue>{{ t(issue.message) }}</p>
     <div v-if="typeMismatch" class="jst-type-hint" data-jst-type-hint role="status">
       <p>
-        <strong>Types differ.</strong> {{ typeMismatch.reason }}.
-        <template v-if="typeMismatch.conversions.length">
-          Add an effect conversion so the result matches the target type:
-        </template>
-        <template v-else>
-          No built-in effect conversion turns this source into the target type; pick another field.
-        </template>
+        <strong>{{ t("mismatch.heading") }}</strong>
+        {{ t("mismatch.reason", { reason: typeMismatch.message }) }}
+        {{ t(typeMismatch.conversions.length ? "mismatch.convertHint" : "mismatch.noConvertHint") }}
       </p>
       <div v-if="typeMismatch.conversions.length" class="jst-type-hint-actions">
         <JstButton

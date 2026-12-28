@@ -4,10 +4,12 @@ import {
   type EffectParam,
   type KeyContext,
   relativeFrom,
+  relativeLabel,
   scopeCanExecute,
+  scopeLabel,
   sourcePointerOf,
 } from "@jse-transform/core";
-import { useTransformEditor } from "@jse-transform/vue";
+import { useTransformEditor, useTransformI18n } from "@jse-transform/vue";
 import { computed } from "vue";
 import JstButton from "./ui/JstButton.vue";
 import JstInput from "./ui/JstInput.vue";
@@ -26,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const editor = useTransformEditor();
+const { t } = useTransformI18n();
 
 const isSource = computed(() => typeof props.param === "object");
 const sourceParam = computed(() => (typeof props.param === "object" ? props.param : undefined));
@@ -37,16 +40,19 @@ const scope = computed(() => sourceParam.value?.scope ?? props.context.defaultSc
 const scopeOptions = computed<JstSelectMenuOption[]>(() =>
   props.context.scopeOptions.map((option) => ({
     value: option.pointer,
-    label: option.label,
-    description: option.kind === "object" ? "opened ancestor object" : "array element",
+    label: scopeLabel(option.pointer, t),
+    description: t(option.kind === "object" ? "scope.ancestorObject" : "scope.element"),
   })),
 );
 
-const fieldOptions = computed<JstSelectMenuOption[]>(() =>
-  atomicFieldOptions(editor.sourceSchema(), props.context.iterating ? scope.value : undefined).map(
-    (option) => ({ value: option.pointer, label: option.label, description: option.typeLabel }),
-  ),
-);
+const fieldOptions = computed<JstSelectMenuOption[]>(() => {
+  const fieldScope = props.context.iterating ? scope.value : undefined;
+  return atomicFieldOptions(editor.sourceSchema(), fieldScope).map((option) => ({
+    value: option.pointer,
+    label: relativeLabel(fieldScope, option.pointer, t),
+    description: option.typeLabel,
+  }));
+});
 
 function writeSource(nextScope: string | undefined, nextPointer: string) {
   if (props.context.iterating && nextScope) {
@@ -94,20 +100,20 @@ function onConstantValue(value: string) {
 
 <template>
   <div class="jst-param" :data-jst-param="index" :data-jst-param-kind="isSource ? 'source' : 'constant'">
-    <span class="jst-param-label">{{ isSource ? "source" : "constant" }}</span>
+    <span class="jst-param-label">{{ t(isSource ? "param.source" : "param.constant") }}</span>
     <template v-if="isSource">
       <JstSelectMenu
         v-if="context.iterating"
         :model-value="scope"
         :options="scopeOptions"
-        placeholder="Scope…"
+        :placeholder="t('key.scope')"
         data-jst-param-scope
         @update:model-value="onScope"
       />
       <JstSelectMenu
         :model-value="pointer"
         :options="fieldOptions"
-        placeholder="Source field…"
+        :placeholder="t('param.sourceField')"
         data-jst-param-from
         @update:model-value="onField"
       />
@@ -132,11 +138,11 @@ function onConstantValue(value: string) {
         v-else
         :type="typeof param === 'number' ? 'number' : 'text'"
         :model-value="param as string | number"
-        placeholder="value"
+        :placeholder="t('param.value')"
         data-jst-param-value
         @update:model-value="onConstantValue"
       />
     </template>
-    <JstButton variant="ghost" title="Remove param" @click="emit('remove')">×</JstButton>
+    <JstButton variant="ghost" :title="t('param.remove')" @click="emit('remove')">×</JstButton>
   </div>
 </template>

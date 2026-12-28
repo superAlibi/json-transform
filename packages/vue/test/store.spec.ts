@@ -1,6 +1,6 @@
 import type { JSONSchema, TransformDocument } from "@jse-transform/core";
 import { describe, expect, it } from "vitest";
-import { nextTick } from "vue";
+import { nextTick, ref } from "vue";
 import { createTransformEditor } from "../src/editor.ts";
 import { createMappingInteraction } from "../src/interaction.ts";
 import { useTransformPreview } from "../src/preview.ts";
@@ -97,6 +97,25 @@ describe("drag and pick interaction", () => {
     expect(store.document.value.keys).toBeUndefined();
   });
 
+  it("renders the last rejection in the editor locale and follows a locale switch", () => {
+    const locale = ref("en");
+    const store = createVueTransformStore();
+    const editor = createTransformEditor({
+      store,
+      sourceSchema: () => sourceSchema,
+      targetSchema: () => targetSchema,
+      i18n: () => ({ locale: locale.value }),
+    });
+    const interaction = createMappingInteraction(editor);
+    interaction.startPick(["shipping"]);
+    expect(interaction.pickSource("#/properties/username")).toBe(false);
+    expect(interaction.state.lastRejectionMessage?.key).toBe("reason.withMapping");
+    expect(editor.lastRejection.value).toContain("source and target types do not match");
+    locale.value = "zh-CN";
+    expect(editor.lastRejection.value).toContain("源类型与目标类型不一致");
+    expect(interaction.state.lastRejection).toContain("源类型与目标类型不一致");
+  });
+
   it("maps an array item field with the opened scope", () => {
     const { store, editor } = setup();
     expect(editor.map(["shipping"], "#/properties/addresses")).toBe(true);
@@ -180,6 +199,7 @@ describe("preview", () => {
     expect(state.value.status).toBe("error");
     expect(state.value.validation).toBe("not-provided");
     expect(state.value.error?.reason).toBe("Missing source value");
+    expect(state.value.error?.code).toBe("MISSING_SOURCE_VALUE");
     expect(state.value.error?.field).toBe("#/properties/username");
   });
 
@@ -195,6 +215,24 @@ describe("preview", () => {
     await settle();
     expect(state.value.status).toBe("error");
     expect(state.value.validation).toBe("failed");
+    expect(state.value.error?.code).toBe("SOURCE_VALIDATION_FAILED");
     expect(state.value.error?.expected).toBe("username must be a string");
+  });
+});
+
+describe("target schema switch locale", () => {
+  it("labels the source clone in the configured locale", () => {
+    const locale = ref("en");
+    const switcher = createTargetSchemaSwitch({
+      store: createVueTransformStore(),
+      sourceSchema: () => sourceSchema,
+      targetSchema: () => targetSchema,
+      options: () => [],
+      onChange: () => {},
+      i18n: () => ({ locale: locale.value }),
+    });
+    expect(switcher.options.value[0]?.label).toBe("Clone of source schema");
+    locale.value = "zh-CN";
+    expect(switcher.options.value[0]?.label).toBe("源 schema 的副本");
   });
 });
