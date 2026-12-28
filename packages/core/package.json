@@ -1,6 +1,6 @@
 {
   "name": "@jse-transform/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "description": "Framework-agnostic keys transform document, JSON Forms pointers, and transform executor",
