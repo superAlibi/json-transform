@@ -217,7 +217,7 @@ function addConversion(name: EffectName) {
           :placeholder="fromPlaceholder"
           :empty-text="
             context.iterating
-              ? 'No compatible source field under this scope'
+              ? 'No source field under this scope'
               : 'No source field reachable from the root'
           "
           @update:model-value="onFrom"

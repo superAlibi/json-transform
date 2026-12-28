@@ -672,24 +672,34 @@ function opensIteration(targetNode: JSONSchema, effect: EffectItem[] | undefined
 }
 
 /**
- * `from` options for a target key outside any iteration: every source field
- * reached from the root through object properties, never through an array.
+ * `from` options for a target key: every source field readable under `scope`
+ * (or from the root through object properties, never through an array).
  * Types are not filtered; an option whose type does not fit carries
  * `typeMismatch`. A target array or group node opens an iteration, so it
  * still needs a compatible source array.
  */
+export function markedFieldOptions(
+  sourceSchema: JSONSchema,
+  targetNode: JSONSchema,
+  effect: EffectItem[] | undefined,
+  scope?: string,
+): SourceFieldOption[] {
+  if (opensIteration(targetNode, effect)) {
+    return compatibleFieldOptions(sourceSchema, targetNode, effect, scope);
+  }
+  return sourceFieldsUnderScope(sourceSchema, scope).map((option) => {
+    const typeMismatch = typeMismatchHint(option.schema, targetNode, effect);
+    return typeMismatch ? { ...option, typeMismatch } : option;
+  });
+}
+
+/** `from` options for a target key outside any iteration. */
 export function rootFieldOptions(
   sourceSchema: JSONSchema,
   targetNode: JSONSchema,
   effect: EffectItem[] | undefined,
 ): SourceFieldOption[] {
-  if (opensIteration(targetNode, effect)) {
-    return compatibleFieldOptions(sourceSchema, targetNode, effect);
-  }
-  return sourceFieldsUnderScope(sourceSchema).map((option) => {
-    const typeMismatch = typeMismatchHint(option.schema, targetNode, effect);
-    return typeMismatch ? { ...option, typeMismatch } : option;
-  });
+  return markedFieldOptions(sourceSchema, targetNode, effect);
 }
 
 export interface TypeMismatchHint {
@@ -783,8 +793,8 @@ export function nodeAt(document: TransformDocument, keyPath: KeyPath): Transform
 /**
  * Plan the node a source pointer writes onto a target key. Rejects reads
  * inside a source array without an opened target array ancestor, and scopes
- * that cannot execute the read. Type mismatches are rejected only inside an
- * iteration and on nodes that open one.
+ * that cannot execute the read. Type mismatches are rejected only on nodes
+ * that open an iteration.
  */
 export function planSourceMapping(
   sourceSchema: JSONSchema,
@@ -802,7 +812,7 @@ export function planSourceMapping(
   if (!sourceNode) return { ok: false, reason: `Source ${pointer} is not on the source schema` };
   const existing = nodeAt(document, keyPath);
   const effect = existing?.effect;
-  if (context.iterating || opensIteration(targetNode, effect)) {
+  if (opensIteration(targetNode, effect)) {
     const fit = sourceFitsTarget(sourceNode, targetNode, effect);
     if (!fit.ok) {
       return {
@@ -1122,10 +1132,6 @@ export function fitTransformDocument(
     }
     if (state.iterating && !scopeCanExecute(node.scope as string, pointer)) {
       return clear(keyPath, "scope cannot execute this read");
-    }
-    if (state.iterating) {
-      const fit = sourceFitsTarget(sourceNode, schema, node.effect);
-      if (!fit.ok) return clear(keyPath, fit.reason ?? SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH);
     }
     const paramIssue = paramsFit(node.effect, state.iterating, options);
     if (paramIssue) return clear(keyPath, paramIssue);

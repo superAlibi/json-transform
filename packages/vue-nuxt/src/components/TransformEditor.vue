@@ -209,8 +209,8 @@ function onTargetSchema(schema: EditorJSONSchema) {
         <h1>Map source fields onto target keys</h1>
         <p>
           Drag a source field onto a target key, or pick it on the key. Outside an array any field
-          reached through objects is offered; inside an array, choose the scope first and only
-          compatible fields are offered.
+          reached through objects is offered; inside an array, choose the scope first and any field
+          under it is offered. Fields of another type are marked and need an effect conversion.
         </p>
       </div>
       <div class="jst-header-actions">

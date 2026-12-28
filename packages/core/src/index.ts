@@ -27,6 +27,7 @@ export {
   keyPathId,
   keyPathLabel,
   type MappingIssue,
+  markedFieldOptions,
   moveItem,
   nodeAt,
   type PlanResult,

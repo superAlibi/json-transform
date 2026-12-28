@@ -10,6 +10,7 @@ import {
   fitTransformDocument,
   groupKeyChoices,
   keyContext,
+  markedFieldOptions,
   planSourceMapping,
   rootFieldOptions,
   sourceFieldsUnderScope,
@@ -274,6 +275,32 @@ describe("source field options", () => {
     ]);
   });
 
+  it("offers every field under a scope without a type filter and marks mismatches", () => {
+    const fields = markedFieldOptions(
+      sourceSchema,
+      { type: "string" },
+      undefined,
+      "#/properties/orders/items",
+    );
+    expect(
+      fields.map((field) => [field.from, field.typeLabel, field.typeMismatch?.conversions]),
+    ).toEqual([
+      ["", "object", []],
+      ["#/properties/address", "object", []],
+      ["#/properties/address/properties/city", "string", undefined],
+      ["#/properties/lines", "array", []],
+    ]);
+  });
+
+  it("keeps the source array rule for a target array under a scope", () => {
+    const items = { type: "array", items: { type: "object" } } as JSONSchema;
+    expect(
+      markedFieldOptions(sourceSchema, items, undefined, "#/properties/orders/items").map(
+        (field) => field.from,
+      ),
+    ).toEqual(["#/properties/lines"]);
+  });
+
   it("names a root type mismatch and the conversions that fix it", () => {
     const string = { type: "string" } as JSONSchema;
     const integer = { type: "integer" } as JSONSchema;
@@ -337,7 +364,7 @@ describe("planning a mapping", () => {
     if (!plan.ok) expect(plan.reason).toContain("source and target types do not match");
   });
 
-  it("rejects incompatible types inside an iteration", () => {
+  it("accepts a type mismatch inside an iteration", () => {
     const document: TransformDocument = {
       ...empty,
       keys: { shipments: { from: "#/properties/orders", keys: {} } },
@@ -349,8 +376,41 @@ describe("planning a mapping", () => {
       ["shipments", "city"],
       "#/properties/orders/items/properties/address",
     );
+    expect(plan).toEqual({
+      ok: true,
+      node: { scope: "#/properties/orders/items", from: "#/properties/address" },
+    });
+  });
+
+  it("still needs a source array on an inner target array node", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: { shipments: { from: "#/properties/orders", keys: {} } },
+    };
+    const plan = planSourceMapping(
+      sourceSchema,
+      targetSchema,
+      document,
+      ["shipments", "items"],
+      "#/properties/orders/items/properties/address",
+    );
     expect(plan.ok).toBe(false);
     if (!plan.ok) expect(plan.reason).toContain("source and target types do not match");
+  });
+
+  it("keeps a type mismatch inside an iteration through the fit pass", () => {
+    const document: TransformDocument = {
+      ...empty,
+      keys: {
+        shipments: {
+          from: "#/properties/orders",
+          keys: { city: { scope: "#/properties/orders/items", from: "#/properties/address" } },
+        },
+      },
+    };
+    const fit = fitTransformDocument(sourceSchema, targetSchema, document);
+    expect(fit.cleared).toEqual([]);
+    expect(fit.document).toEqual(document);
   });
 
   it("keeps a root type mismatch through the fit pass", () => {
