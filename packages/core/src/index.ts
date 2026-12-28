@@ -58,7 +58,29 @@ export {
   updateEffect,
   writeNodeAt,
 } from "./editor.ts";
-export { TransformError } from "./error.ts";
+export { TransformError, type TransformErrorDetail, translateTransformError } from "./error.ts";
+export { TRANSFORM_ERROR_CODES, type TransformErrorCode } from "./errorCodes.ts";
+export {
+  createTranslator,
+  DEFAULT_LOCALE,
+  en,
+  formatMessage,
+  type I18nConfig,
+  type LocaleCode,
+  type LocalizedMessage,
+  listRegisteredLocales,
+  type MessageKey,
+  type MessageOverrides,
+  type MessageParams,
+  type MessageParamValue,
+  registerLocale,
+  resetLocaleRegistry,
+  resolveMessages,
+  type Translation,
+  type Translator,
+  translateWith,
+  zhCN,
+} from "./i18n/index.ts";
 export {
   appendItems,
   appendProperty,

@@ -51,3 +51,8 @@ RFC 2119 keywords apply. Complements [ADR-0001](../adr/0001-separate-transform-d
 33. A source array that exists and is `[]` MUST fail the run with the same error shape.
 34. A target `required` key that has no value MUST fail the run when the reason is not already covered by rules 31–33.
 35. Unmapped keys that the target schema does not require MAY be absent.
+
+## Errors
+
+36. Every executor and document-parse failure MUST throw a `TransformError` with a stable `code` from `TRANSFORM_ERROR_CODES`, its `params`, and `reason`, `field` and `expected` ([ADR-0020](../adr/0020-i18n-external-control.md)). `reason` MUST be the English catalog entry `error.<code>` filled with `params`. The code list and its English reasons are in [`i18n.md`](./i18n.md#executor-error-codes).
+37. A code MUST keep its meaning. Renaming or removing a code is a breaking change; adding one is not.

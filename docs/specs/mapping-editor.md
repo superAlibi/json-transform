@@ -1,6 +1,6 @@
 # Spec: Mapping editor (Vue)
 
-RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)), [ADR-0017](../adr/0017-mark-type-mismatch-in-root-from-list.md), [ADR-0018](../adr/0018-switch-scope-clears-from.md), and [ADR-0019](../adr/0019-iteration-from-list-without-type-match.md).
+RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md), [ADR-0004](../adr/0004-vue-only-first-stage.md), [ADR-0006](../adr/0006-nuxt-ui-default-theme.md), [ADR-0008](../adr/0008-mapping-requires-compatible-types.md), [ADR-0009](../adr/0009-hierarchical-keys-transform-document.md), [ADR-0011](../adr/0011-effect-functions-and-unspecified-filter-handoff.md), [ADR-0012](../adr/0012-vue-mapping-editor.md), [ADR-0014](../adr/0014-root-from-list-without-type-match.md), [ADR-0015](../adr/0015-type-check-after-effect-conversion.md), [ADR-0016](../adr/0016-stacked-mapping-editor-layout.md) (which supersedes [ADR-0013](../adr/0013-three-column-mapping-editor.md)), [ADR-0017](../adr/0017-mark-type-mismatch-in-root-from-list.md), [ADR-0018](../adr/0018-switch-scope-clears-from.md), [ADR-0019](../adr/0019-iteration-from-list-without-type-match.md), and [ADR-0020](../adr/0020-i18n-external-control.md).
 
 ## Packages
 
@@ -39,7 +39,7 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 
 22. The preview MUST run the core executor on the sample source with the current source and target schemas.
 23. `validateSource` MUST be an optional prop. When it is omitted, the preview MUST still run. When it is passed, its result MAY be a Promise, and a failed result MUST stop the preview with the hook's issues.
-24. Executor errors MUST be shown with the reason, the field, and the expected value.
+24. Executor errors MUST be shown with the reason, the error code, the field, and the expected value. The reason MUST be translated from the code in the editor's locale; the code MUST be shown unchanged ([ADR-0020](../adr/0020-i18n-external-control.md)).
 25. The editor MUST accept one source schema and one sample source only.
 
 ## Schema structure editing
@@ -58,3 +58,8 @@ RFC 2119 keywords apply. Complements [ADR-0003](../adr/0003-own-mapping-trees.md
 
 32. React and Solid packages MUST remain unimplemented placeholders in this stage.
 33. `apps/docs` MUST stay private and MUST NOT be published.
+
+## Language
+
+34. `TransformEditor` MUST accept optional `locale` and `messages` props and MUST render every label, placeholder, hint, rejection reason and preview error reason from the resolved catalog ([`i18n.md`](./i18n.md)). Without either prop it MUST use an ancestor's `provideTransformI18n`, or English.
+35. `TransformEditor` MUST pass its locale to the schema structure editor, as `zh` for `zh-CN`.

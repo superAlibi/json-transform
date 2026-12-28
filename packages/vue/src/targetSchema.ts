@@ -6,6 +6,7 @@ import {
   type MappingIssue,
 } from "@jse-transform/core";
 import { type ComputedRef, computed, type Ref, ref } from "vue";
+import { createTransformI18n, type TransformI18nConfig } from "./i18n.ts";
 import type { VueTransformStore } from "./store.ts";
 
 export interface TargetSchemaOption {
@@ -37,6 +38,8 @@ export interface TargetSchemaSwitchOptions {
   confirm?: () => ConfirmTargetSchemaChange | undefined;
   /** Called after a confirmed switch; Vue hosts emit `update:targetSchema` here. */
   onChange: (schema: JSONSchema, result: FitResult, option: TargetSchemaOption) => void;
+  /** Locale for the source clone label. Defaults to English. */
+  i18n?: TransformI18nConfig;
 }
 
 export interface TargetSchemaSwitch {
@@ -54,13 +57,14 @@ function sameSchema(a: JSONSchema, b: JSONSchema): boolean {
 
 export function createTargetSchemaSwitch(config: TargetSchemaSwitchOptions): TargetSchemaSwitch {
   const pending = ref<TargetSchemaChange | null>(null);
+  const { t } = createTransformI18n(config.i18n);
   const options = computed<TargetSchemaOption[]>(() => {
     const list = [...config.options()];
     const includeClone = config.includeSourceClone?.() ?? true;
     if (includeClone && !list.some((option) => option.id === SOURCE_CLONE_OPTION_ID)) {
       list.unshift({
         id: SOURCE_CLONE_OPTION_ID,
-        label: "Clone of source schema",
+        label: t("targetSchema.sourceClone"),
         schema: defaultTargetSchema(config.sourceSchema()),
       });
     }

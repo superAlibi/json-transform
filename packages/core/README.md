@@ -43,3 +43,18 @@ const output = await applyTransform(
 `applyTransform` 必须拿到源 schema。省略目标 schema 时，默认使用源 schema 的克隆。缺少数值、缺少可选数组或空数组会失败，错误写明原因、字段和期望值。源 JSON 校验 hook 可选；传入后必须返回结果，结果可以是异步的。
 
 `filter` 只作用于数组节点本身。迭代内部的原子 key 不能使用 `filter`。
+
+## 错误码与国际化
+
+执行失败抛出 `TransformError`，带稳定错误码 `code` 与参数 `params`；`reason` 仍是英文原因，`field` / `expected` 不变。宿主可按错误码翻译：
+
+```ts
+import { TransformError, translateTransformError } from "@jse-transform/core";
+
+if (error instanceof TransformError) {
+  error.code; // "MISSING_SOURCE_VALUE"
+  translateTransformError(error, { locale: "zh-CN" }); // "缺少源数据值"
+}
+```
+
+文案由宿主控制，不引入 i18n 框架：内置 `en`（默认）与 `zh-CN`，`registerLocale` 注册新语言，`createTranslator({ locale, messages })` 返回 `t(key, params)`。编辑模型的拒绝原因与提示在英文 `reason` 外带 `message`（键 + 参数）。见 [i18n spec](../../docs/specs/i18n.md)。

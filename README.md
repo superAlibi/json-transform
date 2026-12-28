@@ -22,6 +22,7 @@ The transform document is a hierarchical `keys` AST. `@jse-transform/core` execu
 - Nested arrays, flatten, ancestor-object reads, and built-in `effect` functions
 - Target schema always exists; missing values fail the run
 - Vue editor draws schema trees; keys drag editing is a later change
+- Host-controlled i18n: built-in English (default) and Simplified Chinese via `locale` / `messages`; executor errors carry stable error codes
 
 ## Run the editor
 

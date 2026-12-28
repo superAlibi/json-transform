@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTransformI18n } from "@jse-transform/vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { JstSelectMenuOption } from "./types.ts";
 
@@ -8,17 +9,21 @@ const props = withDefaults(
   defineProps<{
     modelValue?: string;
     options: JstSelectMenuOption[];
+    /** Defaults to the `select.placeholder` message. */
     placeholder?: string;
     disabled?: boolean;
+    /** Defaults to the `select.empty` message. */
     emptyText?: string;
   }>(),
   {
     modelValue: undefined,
-    placeholder: "Select…",
+    placeholder: undefined,
     disabled: false,
-    emptyText: "No options",
+    emptyText: undefined,
   },
 );
+
+const { t } = useTransformI18n();
 
 const emit = defineEmits<{
   "update:modelValue": [value: string];
@@ -75,7 +80,7 @@ function choose(option: JstSelectMenuOption) {
       @click="toggle"
     >
       <span :class="selected ? 'jst-selectmenu-value' : 'jst-selectmenu-placeholder'">
-        {{ selected ? selected.label : placeholder }}
+        {{ selected ? selected.label : (placeholder ?? t("select.placeholder")) }}
       </span>
       <span class="jst-selectmenu-chevron" aria-hidden="true">▾</span>
     </button>
@@ -103,7 +108,7 @@ function choose(option: JstSelectMenuOption) {
           </span>
         </span>
       </li>
-      <li v-if="options.length === 0" class="jst-nuxtui-selectmenu-empty">{{ emptyText }}</li>
+      <li v-if="options.length === 0" class="jst-nuxtui-selectmenu-empty">{{ emptyText ?? t("select.empty") }}</li>
     </ul>
   </div>
 </template>

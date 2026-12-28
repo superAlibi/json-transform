@@ -1,17 +1,16 @@
 import type { JSONSchema } from "@jse-editor/core";
 import { parseTransformDocument } from "./document.ts";
 import { TransformError } from "./error.ts";
+import { en } from "./i18n/en.ts";
 import { concatScopeAndFrom, parseJsonFormsPointer } from "./pointer.ts";
 import { resolveSchemaAtPath } from "./schemaWalk.ts";
 import type { DocumentValidation, TransformDocument, TransformNode } from "./types.ts";
 
-export const SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY =
-  "source array item field requires a target array ancestor";
+export const SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY = en["reason.sourceArrayFieldNeedsTargetArray"];
 
-export const SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH = "source and target types do not match";
+export const SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH = en["reason.typesDoNotMatch"];
 
-export const FILTER_ONLY_ON_ARRAY_NODE =
-  "filter applies only to an array node itself; an atomic key inside an iteration cannot use the filter effect";
+export const FILTER_ONLY_ON_ARRAY_NODE = en["reason.filterOnlyOnArrayNode"];
 
 function pointerResolves(schema: JSONSchema, pointer: string): boolean {
   try {

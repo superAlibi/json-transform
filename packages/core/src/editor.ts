@@ -6,6 +6,8 @@ import {
   type JSONSchema,
 } from "@jse-editor/core";
 import { cloneTransformDocument } from "./document.ts";
+import { translateEnglish } from "./i18n/resolve.ts";
+import type { LocalizedMessage, MessageKey, MessageParams, Translator } from "./i18n/types.ts";
 import { formatPath } from "./path.ts";
 import {
   concatScopeAndFrom,
@@ -27,14 +29,24 @@ import type {
   TransformDocument,
   TransformNode,
 } from "./types.ts";
-import {
-  FILTER_ONLY_ON_ARRAY_NODE,
-  SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH,
-  SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY,
-} from "./validate.ts";
-
 /** Target key names from the document root, following the target schema hierarchy. */
 export type KeyPath = string[];
+
+function message(key: MessageKey, params?: MessageParams): LocalizedMessage {
+  return params ? { key, params } : { key };
+}
+
+/** A reason as both the stable English text and a message any locale can render. */
+function reasonOf(
+  key: MessageKey,
+  params?: MessageParams,
+): {
+  reason: string;
+  message: LocalizedMessage;
+} {
+  const localized = message(key, params);
+  return { reason: translateEnglish(localized), message: localized };
+}
 
 /**
  * How a target schema node is edited: `array` iterates a source array,
@@ -84,6 +96,8 @@ export interface KeyContext {
   iterating: boolean;
   /** Why this key cannot be mapped yet, such as an array ancestor without a source array. */
   blocked?: string;
+  /** `blocked` as a message, for rendering in another locale. */
+  blockedMessage?: LocalizedMessage;
   opened: string[];
   scopeOptions: ScopeOption[];
   defaultScope?: string;
@@ -100,12 +114,15 @@ export interface SourceFieldOption {
   typeMismatch?: TypeMismatchHint;
 }
 
-export type PlanResult = { ok: true; node: TransformNode } | { ok: false; reason: string };
+export type PlanResult =
+  | { ok: true; node: TransformNode }
+  | { ok: false; reason: string; message: LocalizedMessage };
 
 export interface MappingIssue {
   keyPath: KeyPath;
   path: string;
   reason: string;
+  message: LocalizedMessage;
 }
 
 export interface FitResult {
@@ -305,10 +322,10 @@ export function buildSourceFieldTree(sourceSchema: JSONSchema): SourceFieldNode[
 // Pointer helpers
 
 /** Human label for a source pointer, such as `orders[].lines[].sku`. */
-export function pointerLabel(pointer: string): string {
+export function pointerLabel(pointer: string, t: Translator = translateEnglish): string {
   const path = safeParse(pointer);
   if (!path) return pointer;
-  if (path.length === 0) return "(root)";
+  if (path.length === 0) return t("label.root");
   return formatPath(path);
 }
 
@@ -333,17 +350,23 @@ export function relativeFrom(scope: string, pointer: string): string {
 }
 
 /** Label for a `from` relative to a scope, such as `address.city`. */
-export function relativeLabel(scope: string | undefined, pointer: string): string {
-  if (!scope) return pointerLabel(pointer);
-  if (scope === pointer) return scope.endsWith("/items") ? "(element)" : "(this object)";
+export function relativeLabel(
+  scope: string | undefined,
+  pointer: string,
+  t: Translator = translateEnglish,
+): string {
+  if (!scope) return pointerLabel(pointer, t);
+  if (scope === pointer) {
+    return scope.endsWith("/items") ? t("label.element") : t("label.thisObject");
+  }
   const rest = pathAfter(scope, pointer);
-  return rest ? formatPath(rest) : pointerLabel(pointer);
+  return rest ? formatPath(rest) : pointerLabel(pointer, t);
 }
 
-export function scopeLabel(pointer: string): string {
-  if (pointer === "#") return "(root object)";
-  const label = pointerLabel(pointer);
-  return pointer.endsWith("/items") ? `${label} element` : label;
+export function scopeLabel(pointer: string, t: Translator = translateEnglish): string {
+  if (pointer === "#") return t("label.rootObject");
+  const label = pointerLabel(pointer, t);
+  return pointer.endsWith("/items") ? t("label.arrayElement", { label }) : label;
 }
 
 /** A scope can execute a read when the pointer sits under it with no further `items` step. */
@@ -471,6 +494,10 @@ export function keyContext(
     opened: [...state.opened],
     scopeOptions: [],
   });
+  const blocked = (key: MessageKey, params: MessageParams) => {
+    const { reason, message } = reasonOf(key, params);
+    return { blocked: reason, blockedMessage: message };
+  };
   let schema: JSONSchema | undefined = targetSchema;
   let keys = document.keys;
   const openLimit = options.interior ? keyPath.length : keyPath.length - 1;
@@ -480,7 +507,7 @@ export function keyContext(
     if (!childSchema) {
       return {
         ...base(),
-        blocked: `Target key ${keyPathLabel(keyPath)} is not on the target schema`,
+        ...blocked("reason.targetKeyNotOnSchema", { key: keyPathLabel(keyPath) }),
       };
     }
     const node: TransformNode | undefined = keys?.[key];
@@ -492,20 +519,20 @@ export function keyContext(
           return {
             ...base(),
             targetSchema: childSchema,
-            blocked: `Add a group effect and choose the source array on ${label} first`,
+            ...blocked("reason.addGroupFirst", { key: label }),
           };
         }
         if (!node || node.from === undefined) {
           return {
             ...base(),
             targetSchema: childSchema,
-            blocked: `Choose the source array on ${label} first`,
+            ...blocked("reason.chooseSourceArrayFirst", { key: label }),
           };
         }
         const pointer = sourcePointerOf(node, state.iterating);
         const sourceNode = pointer ? sourceSchemaAt(sourceSchema, pointer) : undefined;
         if (!pointer || !sourceNode || schemaNodeType(sourceNode) !== "array") {
-          return { ...base(), blocked: `${label} does not read a source array` };
+          return { ...base(), ...blocked("reason.notSourceArray", { key: label }) };
         }
         state.opened.push(itemsPointerForArray(pointer));
         state.iterating = true;
@@ -593,21 +620,19 @@ function conversionOutput(
   name: EffectName,
   input: MappingNodeType | undefined,
   hasParam: boolean,
-): { type?: MappingNodeType; issue?: string } {
+): { type?: MappingNodeType; issue?: LocalizedMessage } {
   if (COMPARISON_SET.has(name)) return { type: "boolean" };
-  if (name === "upperCase" || name === "lowerCase") {
-    if (!hasParam && input !== "string") return { issue: `${name} needs a string value` };
-    return { type: "string" };
+  if (name === "upperCase" || name === "lowerCase" || name === "parseNumber") {
+    if (!hasParam && input !== "string") {
+      return { issue: message("reason.conversionNeedsString", { name }) };
+    }
+    return { type: name === "parseNumber" ? "number" : "string" };
   }
   if (name === "numberToString") {
     if (!hasParam && input !== "number" && input !== "integer") {
-      return { issue: "numberToString needs a number value" };
+      return { issue: message("reason.conversionNeedsNumber", { name }) };
     }
     return { type: "string" };
-  }
-  if (name === "parseNumber") {
-    if (!hasParam && input !== "string") return { issue: "parseNumber needs a string value" };
-    return { type: "number" };
   }
   return { type: input };
 }
@@ -616,13 +641,20 @@ function conversionOutput(
 export function effectOutputType(
   input: MappingNodeType | undefined,
   effect: EffectItem[] | undefined,
-): { type?: MappingNodeType; converted: boolean; issue?: string } {
+): {
+  type?: MappingNodeType;
+  converted: boolean;
+  issue?: string;
+  issueMessage?: LocalizedMessage;
+} {
   let type = input;
   let converted = false;
   for (const item of effect ?? []) {
     if (item.name === "filter" || item.name === "group") continue;
     const next = conversionOutput(item.name, type, item.params.length > 0);
-    if (next.issue) return { converted: true, issue: next.issue };
+    if (next.issue) {
+      return { converted: true, issue: translateEnglish(next.issue), issueMessage: next.issue };
+    }
     type = next.type;
     converted = true;
   }
@@ -633,21 +665,26 @@ export function sourceFitsTarget(
   sourceNode: JSONSchema,
   targetNode: JSONSchema,
   effect: EffectItem[] | undefined,
-): { ok: boolean; reason?: string } {
+): { ok: boolean; reason?: string; message?: LocalizedMessage } {
   const kind = targetKindOf(targetNode);
   const sourceType = schemaNodeType(sourceNode);
   if (kind === "dynamic" && effect?.some((item) => item.name === "group")) {
     return sourceType === "array"
       ? { ok: true }
-      : { ok: false, reason: "group reads a source array" };
+      : { ok: false, ...reasonOf("reason.groupReadsArray") };
   }
   const output = effectOutputType(sourceType, effect);
-  if (output.issue) return { ok: false, reason: output.issue };
+  if (output.issue && output.issueMessage) {
+    return { ok: false, reason: output.issue, message: output.issueMessage };
+  }
   const targetType = schemaNodeType(targetNode);
   if (mappingTypesCompatible(output.type, targetType)) return { ok: true };
   return {
     ok: false,
-    reason: `${SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH}: target expects ${targetType ?? typeLabelOf(targetNode)}, source gives ${output.type ?? typeLabelOf(sourceNode)}`,
+    ...reasonOf("reason.typeMismatch", {
+      expected: targetType ?? typeLabelOf(targetNode),
+      actual: output.type ?? typeLabelOf(sourceNode),
+    }),
   };
 }
 
@@ -704,6 +741,7 @@ export function rootFieldOptions(
 
 export interface TypeMismatchHint {
   reason: string;
+  message: LocalizedMessage;
   /** Scalar conversions that make the value fit when appended to the node's `effect`. */
   conversions: EffectName[];
 }
@@ -727,7 +765,12 @@ export function typeMismatchHint(
             sourceFitsTarget(sourceNode, targetNode, [...(effect ?? []), { name, params: [] }]).ok,
         )
       : [];
-  return { reason: fit.reason ?? SOURCE_AND_TARGET_TYPES_DO_NOT_MATCH, conversions };
+  const fallback = reasonOf("reason.typesDoNotMatch");
+  return {
+    reason: fit.reason ?? fallback.reason,
+    message: fit.message ?? fallback.message,
+    conversions,
+  };
 }
 
 /** Atomic source fields under `scope`, for effect params. */
@@ -805,39 +848,34 @@ export function planSourceMapping(
   preferredScope?: string,
 ): PlanResult {
   const context = keyContext(sourceSchema, targetSchema, document, keyPath);
-  if (context.blocked) return { ok: false, reason: context.blocked };
+  if (context.blocked && context.blockedMessage) {
+    return { ok: false, reason: context.blocked, message: context.blockedMessage };
+  }
+  const key = keyPathLabel(keyPath);
   const targetNode = context.targetSchema;
-  if (!targetNode) return { ok: false, reason: `Target key ${keyPathLabel(keyPath)} is missing` };
+  if (!targetNode) return { ok: false, ...reasonOf("reason.targetKeyMissing", { key }) };
   const sourceNode = sourceSchemaAt(sourceSchema, pointer);
-  if (!sourceNode) return { ok: false, reason: `Source ${pointer} is not on the source schema` };
+  if (!sourceNode) return { ok: false, ...reasonOf("reason.sourceNotOnSchema", { pointer }) };
   const existing = nodeAt(document, keyPath);
   const effect = existing?.effect;
+  const source = pointerLabel(pointer);
   if (opensIteration(targetNode, effect)) {
     const fit = sourceFitsTarget(sourceNode, targetNode, effect);
-    if (!fit.ok) {
-      return {
-        ok: false,
-        reason: `${fit.reason} (${pointerLabel(pointer)} → ${keyPathLabel(keyPath)})`,
-      };
+    if (!fit.ok && fit.message) {
+      return { ok: false, ...reasonOf("reason.withMapping", { reason: fit.message, source, key }) };
     }
   }
 
   const next: TransformNode = {};
   if (!context.iterating) {
     if (pointerCrossesItems(pointer)) {
-      return {
-        ok: false,
-        reason: `${SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY}: ${pointerLabel(pointer)} is inside a source array and ${keyPathLabel(keyPath)} has no target array ancestor`,
-      };
+      return { ok: false, ...reasonOf("reason.insideSourceArray", { source, key }) };
     }
     next.from = pointer;
   } else {
     const executable = executableScopes(context, pointer);
     if (executable.length === 0) {
-      return {
-        ok: false,
-        reason: `${SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY}: ${pointerLabel(pointer)} is not readable from the opened scopes of ${keyPathLabel(keyPath)}`,
-      };
+      return { ok: false, ...reasonOf("reason.notReadableFromScopes", { source, key }) };
     }
     const preferred =
       executable.find((option) => option.pointer === preferredScope) ??
@@ -846,7 +884,7 @@ export function planSourceMapping(
         if (a.kind !== b.kind) return a.kind === "items" ? -1 : 1;
         return b.pointer.length - a.pointer.length;
       })[0];
-    if (!preferred) return { ok: false, reason: "No executable scope" };
+    if (!preferred) return { ok: false, ...reasonOf("reason.noExecutableScope") };
     next.scope = preferred.pointer;
     next.from = relativeFrom(preferred.pointer, pointer);
   }
@@ -1026,8 +1064,13 @@ export function fitTransformDocument(
   const next = cloneTransformDocument(document);
   if (!next.keys) return { document: next, cleared };
 
-  const clear = (keyPath: KeyPath, reason: string): undefined => {
-    cleared.push({ keyPath, path: keyPathLabel(keyPath), reason });
+  const clear = (keyPath: KeyPath, issue: LocalizedMessage): undefined => {
+    cleared.push({
+      keyPath,
+      path: keyPathLabel(keyPath),
+      reason: translateEnglish(issue),
+      message: issue,
+    });
     return undefined;
   };
 
@@ -1035,21 +1078,22 @@ export function fitTransformDocument(
     effect: EffectItem[] | undefined,
     iterating: boolean,
     options: ScopeOption[],
-  ): string | undefined => {
+  ): LocalizedMessage | undefined => {
     for (const item of effect ?? []) {
       for (const param of item.params) {
         if (typeof param !== "object") continue;
         const pointer = sourcePointerOf(param, iterating);
+        const name = item.name;
         if (!pointer || !sourceSchemaAt(sourceSchema, pointer)) {
-          return `${item.name} param does not resolve on the source schema`;
+          return message("reason.paramNotOnSchema", { name });
         }
         if (iterating) {
           const option = options.find((candidate) => candidate.pointer === param.scope);
           if (!option || !scopeCanExecute(option.pointer, pointer)) {
-            return `${item.name} param scope is not an opened scope that can read it`;
+            return message("reason.paramScopeNotOpened", { name });
           }
         } else if (pointerCrossesItems(pointer)) {
-          return `${item.name} param: ${SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY}`;
+          return message("reason.paramInsideSourceArray", { name });
         }
       }
     }
@@ -1064,15 +1108,15 @@ export function fitTransformDocument(
   ): TransformNode | undefined => {
     const kind = targetKindOf(schema);
     if (state.iterating && node.scope === undefined) {
-      return clear(keyPath, "node inside an array iteration must carry scope");
+      return clear(keyPath, message("reason.scopeRequired"));
     }
     if (!state.iterating && node.scope !== undefined) {
-      return clear(keyPath, "node outside an array iteration must not carry scope");
+      return clear(keyPath, message("reason.scopeOutside"));
     }
     const allowFlatten = state.openerKind === "array" && kind !== "array" && kind !== "dynamic";
     const options = scopeOptionsFrom(sourceSchema, state.opened, allowFlatten, []);
     if (state.iterating && !options.some((option) => option.pointer === node.scope)) {
-      return clear(keyPath, `scope ${node.scope} is not an opened source scope here`);
+      return clear(keyPath, message("reason.scopeNotOpened", { scope: node.scope ?? "" }));
     }
     const allowed = new Set(allowedEffectNames(kind));
     const disallowed = node.effect?.find((item) => !allowed.has(item.name));
@@ -1080,8 +1124,8 @@ export function fitTransformDocument(
       return clear(
         keyPath,
         disallowed.name === "filter"
-          ? FILTER_ONLY_ON_ARRAY_NODE
-          : `${disallowed.name} is not available on a ${kind} target`,
+          ? message("reason.filterOnlyOnArrayNode")
+          : message("reason.effectNotAvailable", { name: disallowed.name, kind }),
       );
     }
 
@@ -1090,13 +1134,13 @@ export function fitTransformDocument(
       const pointer = sourcePointerOf(node, state.iterating);
       const sourceNode = pointer ? sourceSchemaAt(sourceSchema, pointer) : undefined;
       if (!pointer || !sourceNode || schemaNodeType(sourceNode) !== "array") {
-        return clear(keyPath, "array node must read a source array");
+        return clear(keyPath, message("reason.arrayNeedsSourceArray"));
       }
       if (state.iterating && !scopeCanExecute(node.scope as string, pointer)) {
-        return clear(keyPath, "scope cannot read this source array");
+        return clear(keyPath, message("reason.scopeCannotReadArray"));
       }
       if (!state.iterating && pointerCrossesItems(pointer)) {
-        return clear(keyPath, SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY);
+        return clear(keyPath, message("reason.sourceArrayFieldNeedsTargetArray"));
       }
       const interior: WalkState = {
         iterating: true,
@@ -1115,23 +1159,23 @@ export function fitTransformDocument(
     }
 
     if (node.keys) {
-      if (kind !== "object") return clear(keyPath, `target is a ${kind}, not an object`);
+      if (kind !== "object") return clear(keyPath, message("reason.targetNotObject", { kind }));
       node.keys = fitKeys(node.keys, keyPath, schema, state);
       if (Object.keys(node.keys).length === 0 && node.from === undefined) {
-        return clear(keyPath, "object has no mapped keys left");
+        return clear(keyPath, message("reason.noMappedKeysLeft"));
       }
       return node;
     }
 
     const pointer = sourcePointerOf(node, state.iterating);
-    if (!pointer) return clear(keyPath, "from does not resolve");
+    if (!pointer) return clear(keyPath, message("reason.fromDoesNotResolve"));
     const sourceNode = sourceSchemaAt(sourceSchema, pointer);
-    if (!sourceNode) return clear(keyPath, `source ${pointer} is not on the source schema`);
+    if (!sourceNode) return clear(keyPath, message("reason.fitSourceNotOnSchema", { pointer }));
     if (!state.iterating && pointerCrossesItems(pointer)) {
-      return clear(keyPath, SOURCE_ARRAY_FIELD_NEEDS_TARGET_ARRAY);
+      return clear(keyPath, message("reason.sourceArrayFieldNeedsTargetArray"));
     }
     if (state.iterating && !scopeCanExecute(node.scope as string, pointer)) {
-      return clear(keyPath, "scope cannot execute this read");
+      return clear(keyPath, message("reason.scopeCannotExecute"));
     }
     const paramIssue = paramsFit(node.effect, state.iterating, options);
     if (paramIssue) return clear(keyPath, paramIssue);
@@ -1149,7 +1193,7 @@ export function fitTransformDocument(
       const keyPath = [...parentPath, key];
       const schema = parentSchema ? targetChildSchema(parentSchema, key) : undefined;
       if (!schema) {
-        clear(keyPath, "key is not on the target schema");
+        clear(keyPath, message("reason.keyNotOnSchema"));
         continue;
       }
       const fitted = fitNode(child, keyPath, schema, state);

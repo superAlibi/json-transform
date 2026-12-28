@@ -1,14 +1,20 @@
 import {
   applyTransform,
   type JSONSchema,
+  type MessageParams,
   type SourceValidationStatus,
   type TransformDocument,
   TransformError,
+  type TransformErrorCode,
   type ValidateSourceHook,
 } from "@jse-transform/core";
 import { type Ref, ref, watch } from "vue";
 
 export interface TransformPreviewError {
+  /** Stable code of a `TransformError`; absent for other errors. */
+  code?: TransformErrorCode;
+  params?: MessageParams;
+  /** English reason. Translate `code` + `params` with the `error.<code>` catalog key. */
   reason: string;
   field: string;
   expected: string;
@@ -34,6 +40,7 @@ export interface TransformPreviewOptions {
 function toPreviewError(error: unknown): TransformPreviewError {
   if (error instanceof TransformError) {
     return {
+      ...(error.code ? { code: error.code, params: error.params } : {}),
       reason: error.reason,
       field: error.field,
       expected: error.expected,
@@ -93,9 +100,9 @@ export function useTransformPreview(options: TransformPreviewOptions): Ref<Trans
         const previewError = toPreviewError(error);
         const validation = !hook
           ? "not-provided"
-          : previewError.reason === "Source JSON failed caller validation"
+          : previewError.code === "SOURCE_VALIDATION_FAILED"
             ? "failed"
-            : previewError.reason === "Source validation hook must return a result"
+            : previewError.code === "SOURCE_HOOK_INVALID_RESULT"
               ? "invalid-result"
               : passedHook
                 ? "passed"

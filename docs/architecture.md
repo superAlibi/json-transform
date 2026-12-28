@@ -48,6 +48,8 @@ jse-transform-monorepo/
 - `@jse-transform/vue`：把上面的规则包成响应式 composable（编辑器、拖放 / 挑选交互、目标 schema 切换、预览）。
 - `@jse-transform/vue-nuxt`：只负责绘制与主题。
 
+文案由宿主控制，见 [ADR-0020](./adr/0020-i18n-external-control.md)：`@jse-transform/core` 的 `i18n` 模块是纯函数（文案目录、`registerLocale`、`createTranslator`），编辑规则返回英文 `reason` 和可翻译的 `message`，执行器错误带稳定错误码；`@jse-transform/vue` 用 `provideTransformI18n` / `useTransformI18n` 把语言传给组件；`@jse-transform/vue-nuxt` 的 `TransformEditor` 接受 `locale` / `messages`。
+
 ## 4. 产物
 
 可发布包为 bundless ESM-only。`apps/docs` 保持 private。

@@ -27,18 +27,18 @@ function isAtomic(value: unknown): value is string | number | boolean {
 function parsePointerParam(value: unknown, field: string): EffectParam {
   if (isAtomic(value)) return value;
   if (!isPlainObject(value)) {
-    fail("Invalid effect param", field, "a source pointer or an atomic constant");
+    fail("INVALID_EFFECT_PARAM", field, "a source pointer or an atomic constant");
   }
   for (const key of Object.keys(value)) {
     if (!POINTER_KEYS.has(key)) {
-      fail("Unknown effect param key", `${field}.${key}`, "from and optional scope");
+      fail("UNKNOWN_EFFECT_PARAM_KEY", `${field}.${key}`, "from and optional scope");
     }
   }
   if (typeof value.from !== "string") {
-    fail("Effect source param is missing from", field, "a from pointer string");
+    fail("EFFECT_PARAM_MISSING_FROM", field, "a from pointer string");
   }
   if (value.scope !== undefined && typeof value.scope !== "string") {
-    fail("scope must be one pointer string", field, "a single source schema pointer");
+    fail("SCOPE_NOT_ONE_POINTER", field, "a single source schema pointer");
   }
   return value.scope === undefined
     ? { from: value.from }
@@ -47,18 +47,18 @@ function parsePointerParam(value: unknown, field: string): EffectParam {
 
 function parseEffectItem(value: unknown, field: string): EffectItem {
   if (!isPlainObject(value)) {
-    fail("Invalid effect item", field, "an object with name and params");
+    fail("INVALID_EFFECT_ITEM", field, "an object with name and params");
   }
   for (const key of Object.keys(value)) {
     if (!EFFECT_KEYS.has(key)) {
-      fail("Unknown effect item key", `${field}.${key}`, "name and params");
+      fail("UNKNOWN_EFFECT_ITEM_KEY", `${field}.${key}`, "name and params");
     }
   }
   if (typeof value.name !== "string" || !EFFECT_NAME_SET.has(value.name)) {
-    fail("Unsupported effect function", field, EFFECT_NAMES.join(", "));
+    fail("UNSUPPORTED_EFFECT", field, EFFECT_NAMES.join(", "));
   }
   if (!Array.isArray(value.params)) {
-    fail("Effect params must be an array", field, "a params array");
+    fail("EFFECT_PARAMS_NOT_ARRAY", field, "a params array");
   }
   return {
     name: value.name as EffectName,
@@ -70,25 +70,25 @@ function parseEffectItem(value: unknown, field: string): EffectItem {
 
 function parseNode(value: unknown, field: string): TransformNode {
   if (!isPlainObject(value)) {
-    fail("Invalid transform node", field, "an object node");
+    fail("INVALID_NODE", field, "an object node");
   }
   for (const key of Object.keys(value)) {
     if (!NODE_KEYS.has(key)) {
-      fail("Unknown transform node key", `${field}.${key}`, "from, scope, keys, or effect");
+      fail("UNKNOWN_NODE_KEY", `${field}.${key}`, "from, scope, keys, or effect");
     }
   }
   if (value.scope !== undefined && typeof value.scope !== "string") {
-    fail("scope must be one pointer string", field, "a single source schema pointer");
+    fail("SCOPE_NOT_ONE_POINTER", field, "a single source schema pointer");
   }
   if (value.from !== undefined && typeof value.from !== "string") {
-    fail("from must be a pointer string", field, "a JSON Forms pointer or empty string");
+    fail("FROM_NOT_STRING", field, "a JSON Forms pointer or empty string");
   }
   const node: TransformNode = {};
   if (typeof value.from === "string") node.from = value.from;
   if (typeof value.scope === "string") node.scope = value.scope;
   if (value.keys !== undefined) {
     if (!isPlainObject(value.keys)) {
-      fail("keys must be an object", field, "a keys object");
+      fail("KEYS_NOT_OBJECT", field, "a keys object");
     }
     node.keys = {};
     for (const [name, child] of Object.entries(value.keys)) {
@@ -97,7 +97,7 @@ function parseNode(value: unknown, field: string): TransformNode {
   }
   if (value.effect !== undefined) {
     if (!Array.isArray(value.effect)) {
-      fail("effect must be an array", field, "an effect function list");
+      fail("EFFECT_NOT_ARRAY", field, "an effect function list");
     }
     node.effect = value.effect.map((item, index) =>
       parseEffectItem(item, `${field}.effect[${index}]`),
@@ -108,18 +108,18 @@ function parseNode(value: unknown, field: string): TransformNode {
 
 export function parseTransformDocument(input: unknown): TransformDocument {
   if (!isPlainObject(input)) {
-    fail("Invalid transform document", "document", 'an object with kind "transform"');
+    fail("INVALID_DOCUMENT", "document", 'an object with kind "transform"');
   }
   for (const key of Object.keys(input)) {
     if (!ROOT_KEYS.has(key)) {
-      fail("Unknown transform document key", key, "kind, version, and optional keys");
+      fail("UNKNOWN_DOCUMENT_KEY", key, "kind, version, and optional keys");
     }
   }
   if (input.kind !== TRANSFORM_DOCUMENT_KIND) {
-    fail("Invalid transform document kind", "kind", '"transform"');
+    fail("INVALID_DOCUMENT_KIND", "kind", '"transform"');
   }
   if (input.version !== TRANSFORM_DOCUMENT_VERSION) {
-    fail("Unsupported transform document version", "version", "1");
+    fail("UNSUPPORTED_DOCUMENT_VERSION", "version", "1");
   }
   const document: TransformDocument = {
     kind: TRANSFORM_DOCUMENT_KIND,
@@ -127,7 +127,7 @@ export function parseTransformDocument(input: unknown): TransformDocument {
   };
   if (input.keys !== undefined) {
     if (!isPlainObject(input.keys)) {
-      fail("keys must be an object", "keys", "a keys object");
+      fail("KEYS_NOT_OBJECT", "keys", "a keys object");
     }
     document.keys = {};
     for (const [name, child] of Object.entries(input.keys)) {
