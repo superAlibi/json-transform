@@ -232,6 +232,40 @@ describe("TransformEditor", () => {
     });
   });
 
+  it("keeps the scope switchable after a from pick and clears the from on a switch", async () => {
+    const wrapper = mount(TransformEditor, { props: { sourceSchema, targetSchema } });
+    await pickOption(wrapper, "[data-jst-key='shipping'] [data-jst-from-select]", "addresses");
+    await pickOption(wrapper, "[data-jst-key='shipping.line1'] [data-jst-from-select]", "street");
+    const scopeSelect = "[data-jst-key='shipping.line1'] [data-jst-scope-select]";
+    await wrapper.find(`${scopeSelect} button`).trigger("click");
+    const options = wrapper.findAll(`${scopeSelect} li[role='option']`);
+    expect(options.map((item) => item.attributes("data-value"))).toEqual([
+      "#/properties/addresses/items",
+      "#",
+    ]);
+    expect(options.some((item) => item.attributes("aria-disabled") === "true")).toBe(false);
+    await wrapper.find(`${scopeSelect} button`).trigger("click");
+
+    await pickOption(wrapper, scopeSelect, "(root object)");
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys).toEqual({
+      shipping: { from: "#/properties/addresses", keys: {} },
+    });
+    const row = wrapper.find("[data-jst-key='shipping.line1']");
+    expect(row.find("[data-jst-scope-select] button").text()).toContain("(root object)");
+    expect(row.find("[data-jst-from-select] button").text()).toContain("Map from…");
+    expect(row.find("[data-jst-scope-select] button").attributes("disabled")).toBeUndefined();
+    expect(row.attributes("data-jst-mapped-from")).toBeUndefined();
+    expect(wrapper.find("[data-jst-key-item='shipping.line1'] [data-jst-issue]").exists()).toBe(
+      false,
+    );
+    expect(wrapper.find("[data-jst-mapping-error]").exists()).toBe(false);
+
+    await pickOption(wrapper, "[data-jst-key='shipping.line1'] [data-jst-from-select]", "username");
+    expect(JSON.parse(wrapper.find("[data-jst-document]").text()).keys.shipping.keys.line1).toEqual(
+      { scope: "#", from: "#/properties/username" },
+    );
+  });
+
   it("confirms before switching the target schema and clears mappings that no longer fit", async () => {
     const asked: string[][] = [];
     const wrapper = mount(TransformEditor, {
